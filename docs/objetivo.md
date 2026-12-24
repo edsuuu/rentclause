@@ -74,8 +74,8 @@ Cada um se confere com sim ou não. O comando ou a evidência vai para `docs/val
 
 29. Reajuste: aviso ao locador 30 dias antes do aniversário; o locador informa o percentual acumulado do índice do contrato; o sistema calcula o valor novo, grava o termo e avisa o locatário. A cobrança seguinte sai no valor novo.
 30. Renovação por aditivo de prazo. Sem ação no fim do prazo, o contrato passa a prazo indeterminado e continua cobrando (arts. 46, § 1º, e 47).
-31. Saída antes do prazo, pedida pelo locatário: a multa é proporcional ao tempo que falta (art. 4º); transferência pelo empregador, com aviso de 30 dias, dispensa a multa (art. 4º, parágrafo único); em prazo indeterminado vale o aviso de 30 dias (art. 6º).
-32. Acerto final: cobranças em aberto, mês proporcional, multa de saída, reparos da vistoria de saída, menos a caução. As duas partes aceitam, e contrato encerrado não gera cobrança.
+31. Saída antes do prazo, pedida pelo locatário: a multa é proporcional ao tempo que falta (art. 4º); transferência pelo empregador, com aviso de 30 dias, dispensa a multa (art. 4º, parágrafo único); em prazo indeterminado vale o aviso de 30 dias, e sem ele o locador pode cobrar um mês de aluguel e encargos (art. 6º e parágrafo único).
+32. Acerto final: cobranças em aberto, mês proporcional, multa de saída, reparos da vistoria de saída, menos a caução com o valor corrigido que o locador informa (o rendimento da poupança é do locatário, art. 38, § 2º). As duas partes aceitam, e contrato encerrado não gera cobrança.
 
 ### Vistoria e chamados
 
@@ -103,7 +103,7 @@ Cada um se confere com sim ou não. O comando ou a evidência vai para `docs/val
 42. Um aplicativo só, em `mobile/`, com a mesma conta da web. Quem é locatário vê a área dele, quem é locador vê a sua, e quem é os dois troca sem sair. Os testes das telas nativas passam neste Mac (`composer check` em `mobile/`).
 43. Locatário no aplicativo: quanto e quando pagar, Pix copia e cola, boleto, recibos com compartilhamento do PDF, contrato, assinatura, chamado com foto da câmera, vistoria e pedido de saída.
 44. Locador no aplicativo: o que entrou e o que falta no mês, atrasos, contratos, assinatura, chamados, vistoria com fotos feita no imóvel e aviso de pagamento recebido.
-45. Próprio de celular: token no cofre do sistema; biometria para reabrir; link `rentclause://` que abre a tela certa; tema claro e escuro; letra grande; rótulo para leitor de tela em todo controle (`php artisan native:validate` e um teste que falha com controle sem rótulo).
+45. Próprio de celular: token do aparelho cifrado com a chave que o sistema guarda no cofre (Keychain no iOS, Keystore no Android), ilegível para quem copia os arquivos do aplicativo; biometria para reabrir, com a senha do aparelho como alternativa; link `rentclause://` que abre a tela certa; tema claro e escuro; letra grande; rótulo para leitor de tela em todo controle (`php artisan native:validate` e um teste que falha com controle sem rótulo).
 46. Sem internet, o aplicativo mostra o que já carregou, com a data. As fotos da vistoria ficam na fila e sobem depois: enviar três vezes a mesma foto deixa uma só no servidor, e queda no meio do envio não perde nenhuma.
 47. Notificação de cobrança e de pagamento recebido: o aparelho se registra e o servidor envia. Provado contra um servidor de teste em `127.0.0.1` e escrito como não provado em aparelho.
 48. Pronto para as lojas: o CI gera APK instalável e AAB (Linux) e compila e roda o projeto iOS no simulador (macOS). Ícone, tela de abertura, textos e capturas das lojas (telefone pequeno, grande e tablet), política de privacidade e guia de publicação. O caminho principal é feito pelo aplicativo contra o servidor real, no emulador Android e no simulador iOS: locatário no aplicativo e locador na web, e ao contrário. **Só passa depois que o CI rodar no GitHub; até lá fica como não provado.**
@@ -112,7 +112,7 @@ Cada um se confere com sim ou não. O comando ou a evidência vai para `docs/val
 
 49. README em português e `README.en.md` curto, `LICENSE` (MIT), guia de contribuição, código de conduta, política de segurança, modelos de issue e PR, lista de primeiras tarefas e CI: estilo, análise, testes em SQLite, PostgreSQL 18 e MySQL 8.4, e teste de navegador.
 50. `site/`, HTML e CSS sem build: o contrato com a linha do tempo na primeira dobra, prints e vídeo gravados do produto rodando, com teste no Playwright. Pages com `upload-pages-artifact` e `deploy-pages` em jobs separados.
-51. Nenhum caminho pessoal, segredo, dado real ou e-mail do dono em arquivo, print, vídeo ou commit. Código em inglês, tela em português. `sh tools/check-release.sh` confere.
+51. Nenhum caminho pessoal, segredo, dado real ou e-mail do dono em arquivo, print, vídeo ou commit. Código em inglês, tela em português. `tests/Feature/Release/RepositoryTest.php` confere.
 
 ## Fora da v1
 
@@ -130,4 +130,5 @@ Cada um se confere com sim ou não. O comando ou a evidência vai para `docs/val
 - **Compilar e rodar o aplicativo.** Este Mac não tem Xcode, Android Studio nem SDK, e o time não faz push. APK, AAB, simulador iOS e emulador Android só rodam no CI do GitHub, depois que o dono publicar ou autorizar o push. Até lá o critério 48 fica como não provado, e pode haver defeito que só aparece no aparelho.
 - **Provedor real.** Sem conta do dono no Asaas, a integração é provada só com respostas gravadas.
 - **Lojas e notificação.** Contas de desenvolvedor, chaves de assinatura, credenciais de notificação e iPhone físico são do dono.
+- **Plugins pagos do NativePHP.** Os plugins oficiais de cofre, biometria e notificação são pagos e proprietários, e não entram. O token usa a cifra do próprio NativePHP, a biometria é um plugin deste projeto (Swift e Kotlin que só o CI compila) e a notificação usa um plugin MIT de terceiro, se passar na revisão. Trocar por um oficial é decisão e compra do dono.
 - **Lei.** As regras vieram do texto no site do Planalto, lido em 24/12/2026. O modelo de contrato não substitui advogado.
