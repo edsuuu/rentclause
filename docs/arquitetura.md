@@ -25,7 +25,7 @@ aplicativo (mobile/) ─┴─ /api/v1 ─► app/Services ─► app/Gateways  
 
 | Pasta | O que tem | Depende de |
 |---|---|---|
-| `app/Domain` | PHP puro, sem Laravel, sem banco, sem relógio: `Money`, `Competence`, `DueDate`, `LateFees`, `Proration`, `PaymentAllocation`, `LeaseRules`, `ExitFine`, `Adjustment`, `Settlement`, `ContentHash`, `BrCode` | nada |
+| `app/Domain` | PHP puro, sem Laravel, sem banco, sem relógio: `Money`, `Competence`, `BusinessDays`, `DueDate`, `LateFees`, `Proration`, `PaymentAllocation`, `LeaseRules`, `ExitFine`, `Adjustment`, `Settlement`, `ContentHash`, `BrCode` | nada |
 | `app/Support/BusinessClock.php` | "Hoje" e "agora" em `America/Sao_Paulo`. Único lugar que lê o relógio para regra de contrato e de dinheiro. Em ambiente local e de teste aceita data fixada | Laravel |
 | `app/Services` | Um caso de uso por classe (`Leases/SignVersion`, `Billing/PaymentSync`...). **Único lugar que altera contrato, cobrança, pagamento e recibo.** Abre a transação, chama o domínio, grava | Domain, modelos, Gateways |
 | `app/Gateways` | Fronteiras externas com duas implementações reais cada: `PaymentGateway` (`FakeGateway`, `Asaas/AsaasGateway`) e `Push/PushSender` (`LogPushSender`, `FcmPushSender`) | HTTP |
@@ -43,21 +43,22 @@ Dinheiro é sempre `integer` em coluna `_cents`. As restrições abaixo são a g
 |---|---|---|
 | `users` | Uma conta por pessoa, com CPF. Papel não é coluna: vem de ser dono de imóvel, parte de contrato, fiador ou administrador | e-mail e CPF únicos |
 | `properties`, `property_photos`, `property_managers` | Imóvel, fotos e administrador com as três permissões | |
-| `invitations` | Convite do locatário e do fiador: hash do token, validade, uso | token único, `used_at` |
-| `leases` | O contrato: partes, imóvel, estado, **uma coluna `guarantee_type`** | uma garantia por desenho |
-| `lease_versions` | Conteúdo travado (JSON canônico), SHA-256, PDF e hash do PDF. Aditivo é uma versão nova | `(lease_id, number)` única; sem `UPDATE` depois de travada |
+| `invitations` | Convite do locatário e do fiador, enviado só ao e-mail do convidado: hash do token, e-mail, validade, uso | token único, `used_at`; o link nunca volta para quem convidou |
+| `leases` | O contrato: partes, imóvel, estado, **uma coluna `guarantee_type`** (com o valor `none`), `billing_mode` (`postpaid` ou `prepaid`), dia do vencimento e o encerramento (`keys_returned_on`, motivo, autor) | uma garantia por desenho; `prepaid` só sem garantia |
+| `lease_versions` | Conteúdo travado (JSON canônico), SHA-256, PDF e hash do PDF. Aditivo é uma versão nova. Estado: rascunho, aguardando assinatura, assinada, cancelada ou recusada, com motivo | `(lease_id, number)` única; sem `UPDATE` do conteúdo depois de travada |
 | `lease_terms` | Valor e itens vigentes a partir de uma data (reajuste e aditivo criam linha nova) | `(lease_id, starts_on)` única |
-| `signatures` | Quem assinou qual versão: nome, CPF, e-mail, IP, agente, UTC e hash assinado | `(lease_version_id, user_id)` única |
+| `signatures` | Quem assinou qual versão: nome, CPF, e-mail e a data em que foi confirmado, IP, agente, UTC e hash assinado | `(lease_version_id, user_id)` única |
 | `charges`, `charge_items` | Cobrança por competência; aluguel, condomínio, IPTU e desconto em linhas | `(lease_id, competence)` única |
-| `payments` | Baixa: do provedor ou manual com motivo e autor | `(provider, provider_payment_id)` única |
+| `payment_requests` | Emissão no provedor: cobrança, provedor, `external_reference` gerada aqui, `provider_payment_id`, valor, validade, estado (reservada, ativa, paga, cancelada, vencida), Pix e boleto devolvidos, tentativas | `open_charge_id` única: vale o `charge_id` enquanto a emissão está reservada ou ativa e `NULL` depois, o que dá no máximo uma emissão ativa por cobrança em SQLite, PostgreSQL e MySQL; `external_reference` única |
+| `payments` | Baixa: do provedor (ligada à emissão) ou manual com motivo e autor. `excess_cents` guarda o que entrou além do devido | `(provider, provider_payment_id)` única |
 | `payment_events` | Cada aviso recebido | `event_key` única, `processed_at` |
 | `refunds` | Estorno total ou parcial | soma limitada ao pago por `UPDATE` condicional |
 | `receipts`, `receipt_counters` | Recibo numerado por locador | `payment_id` única; `(landlord_id, number)` única |
-| `notices` | Caixa de saída da régua de e-mails | `(charge_id, kind)` única, `sent_at` |
+| `notices` | Caixa de saída dos e-mails | `dedupe_key` única, em texto (`payment:{id}:received`, `charge:{id}:due-5`, `lease:{id}:adjustment:{ano}`), `sent_at` |
 | `payment_accounts` | Chave do provedor de cada locador, cifrada | uma por locador |
 | `inspections`, `inspection_rooms`, `inspection_photos` | Vistoria de entrada e de saída | `client_uuid` única por foto |
 | `maintenance_requests`, `maintenance_messages` | Chamado e conversa | |
-| `exit_requests`, `settlements` | Pedido de saída e acerto final | um acerto por contrato |
+| `exit_requests`, `settlements` | Pedido de saída do locatário; acerto final com a resposta do locatário (sem resposta, aceito, contestado) | um acerto por contrato |
 | `documents`, `document_accesses` | Arquivo no disco privado e quem abriu | |
 | `devices` + tokens do Sanctum | Aparelho, token e registro de notificação | token com hash, revogável |
 | `consents`, `audit_log` | Consentimento com a versão do texto; ações sensíveis | |
@@ -66,11 +67,13 @@ Nenhuma tabela guarda saldo de ninguém.
 
 ## Fluxos
 
-**Contrato.** `DraftLease` monta o conteúdo pelo modelo e passa por `LeaseRules`, que recusa cláusula contrária à lei citando o artigo. `LockVersion` gera o JSON canônico, calcula o SHA-256 e trava. `SignVersion` confere a senha de quem assina, grava a trilha e o hash assinado. Com todas as assinaturas, `ActivateLease` gera o PDF uma vez, grava no disco privado com o hash do arquivo e chama `GenerateCharges` para a primeira competência.
+**Contrato.** `DraftLease` monta o conteúdo pelo modelo e passa por `LeaseRules`, que recusa cláusula contrária à lei citando o artigo. `LockVersion` gera o JSON canônico, calcula o SHA-256 e trava. Enquanto faltar assinatura, `CancelVersion` (locador) e `DeclineVersion` (locatário ou fiador, com motivo) encerram a versão, que fica guardada e não aceita mais assinatura. `SignVersion` recusa conta sem e-mail confirmado, confere a senha de quem assina e grava a trilha, a data da confirmação do e-mail e o hash assinado. Os signatários exigidos saem do conteúdo travado: locador, locatário, fiador e, quando o locador pedir, o cônjuge do fiador (decisão 6). Com todas as assinaturas, `ActivateLease` gera o PDF uma vez, grava no disco privado com o hash do arquivo e chama `GenerateCharges` para a primeira competência. `LockVersion` e `ActivateLease` recusam quando o imóvel já tem outro contrato aguardando assinatura ou ativo em período que se cruza. `ponytail:` conferido no serviço, sem restrição no banco, porque período não cabe em chave única; dois envios no mesmo instante podem passar, e a ativação confere de novo dentro da transação.
 
-**Cobrança do mês.** O agendador chama `GenerateCharges` todo dia. Para cada contrato ativo e cada competência devida, insere a cobrança; a restrição única faz a segunda tentativa não inserir nada. O valor vem do `lease_terms` vigente no primeiro dia da competência.
+**Cobrança do mês.** O agendador chama `GenerateCharges` todo dia. Para cada contrato ativo e cada competência devida, insere a cobrança; a restrição única faz a segunda tentativa não inserir nada. O valor vem do `lease_terms` vigente na data mais tardia entre o primeiro dia da competência e o início do contrato: contrato que começa em 15/01 usa a linha de 15/01 e cobra janeiro proporcional. O vencimento sai de `DueDate` com o `billing_mode` do contrato (decisão 14). Contrato encerrado não entra, e nenhuma competência depois de `keys_returned_on` é gerada.
 
-**Pagamento.** O locatário abre a cobrança; `StartPayment` pede Pix e boleto ao `PaymentGateway` com o valor do dia, calculado por `AmountDue`. O provedor avisa o `WebhookController`, que confere a assinatura, grava o `payment_event` e chama `PaymentSync`. O `PaymentSync` **relê o pagamento no provedor**, grava a baixa (inserção protegida pela chave única), reparte o valor com `PaymentAllocation`, emite o recibo com o próximo número do locador e põe o aviso na caixa de saída. Só então marca `processed_at`. `payments:reconcile` faz o mesmo caminho para aviso que nunca chegou.
+**Pagamento.** O locatário abre a cobrança; `StartPayment` devolve a emissão ativa ou reserva uma linha em `payment_requests` e só então pede Pix e boleto ao `PaymentGateway`, com o valor do dia calculado por `AmountDue` (decisão 15). O provedor avisa o `WebhookController`, que confere a assinatura, grava o `payment_event` e chama `PaymentSync`. O `PaymentSync` **relê o pagamento no provedor**, grava a baixa (inserção protegida pela chave única), fecha a emissão, reparte o valor com `PaymentAllocation` pelo devido na data do pagamento lida do provedor, guarda em `excess_cents` o que passar, emite o recibo com o próximo número do locador e põe o aviso na caixa de saída. Só então marca `processed_at`. `payments:reconcile` faz o mesmo caminho para aviso que nunca chegou.
+
+**Encerramento.** `EndLease`, chamado pelo locador ou pelo administrador de contratos, grava a data da entrega das chaves, o motivo e o autor; o pedido de saída do locatário termina no mesmo serviço. Na mesma transação: o contrato fica encerrado, as cobranças de competências posteriores e as emissões delas são canceladas, a régua para, o locatário é avisado e o acerto é aberto. O acerto não segura o encerramento (decisão 16).
 
 **Tela do locador.** O painel usa `wire:poll` de 5 s e redesenha a linha do tempo quando a baixa aparece.
 
@@ -82,8 +85,9 @@ Nenhuma tabela guarda saldo de ninguém.
 - Mudança compatível entra na v1; mudança que quebra cria a v2. `docs/api.md` descreve, e `docs/api/examples/*.json` são conferidos pelos testes do servidor e usados como resposta nos testes do aplicativo.
 - Token do Sanctum por aparelho, com nome e plataforma, validade de 90 dias, hash no banco. `GET /devices` lista, `DELETE /devices/{id}` revoga, na web e no aplicativo. Revogado responde 401.
 - Limite: 5 tentativas de entrada por minuto por e-mail e IP; 60 chamadas por minuto por token.
-- Recursos: `auth/token`, `me`, `devices`, `tenant/next-charge`, `charges`, `charges/{id}/payment`, `receipts` e `receipts/{id}/pdf`, `leases`, `leases/{id}/pdf`, `leases/{id}/versions/{n}/signatures`, `landlord/month`, `properties`, `maintenance-requests` e mensagens, `inspections` com `PUT .../photos/{client_uuid}`, `leases/{id}/exit-requests`, `devices/current/push-token`.
+- Recursos: `auth/token`, `me`, `devices`, `tenant/next-charge`, `charges`, `charges/{id}/payment`, `receipts` e `receipts/{id}/pdf`, `leases`, `leases/{id}/pdf`, `leases/{id}/versions/{n}/signatures`, `leases/{id}/versions/{n}/decline`, `leases/{id}/termination`, `landlord/month`, `properties`, `maintenance-requests` e mensagens, `inspections` com `PUT .../photos/{client_uuid}`, `leases/{id}/exit-requests`, `devices/current/push-token`.
 - Envio de foto é `PUT` com o `client_uuid` na rota: repetir o envio devolve a mesma foto.
+- `POST charges/{id}/payment` repetido devolve a mesma emissão ativa. Enquanto ela está sendo criada, responde 202 e o cliente consulta de novo.
 
 ## Decisões
 
@@ -121,7 +125,7 @@ Conferido em 24/12/2026: `nativephp/mobile-secure-storage`, `nativephp/mobile-bi
 
 ### 3. Não duplicar: restrição única e `UPDATE` condicional
 
-Opções: trava de linha (`lockForUpdate`), trava de aplicação, restrição no banco. O SQLite não tem trava de linha, então o teste local passaria sem provar nada. Escolha: chave única para inserções (cobrança, baixa, evento, recibo, foto) e `UPDATE ... WHERE` com contagem de linhas afetadas para contadores e limites (número do recibo, total estornado). Vale igual em SQLite, PostgreSQL e MySQL. Cada garantia tem teste com processos de verdade e contraprova: sem a restrição, o teste falha.
+Opções: trava de linha (`lockForUpdate`), trava de aplicação, restrição no banco. O SQLite não tem trava de linha, então o teste local passaria sem provar nada. Escolha: chave única para inserções (cobrança, emissão, baixa, evento, recibo, foto) e `UPDATE ... WHERE` com contagem de linhas afetadas para contadores e limites (número do recibo, total estornado). Vale igual em SQLite, PostgreSQL e MySQL. Cada garantia tem teste com processos de verdade e contraprova: sem a restrição, o teste falha.
 
 ### 4. O aviso de pagamento nunca é a fonte
 
@@ -135,17 +139,21 @@ Opções: gerar o PDF a cada pedido ou guardar. PDF gerado de novo muda de bytes
 
 Opções: integrar provedor de assinatura, exigir ICP-Brasil, ou registrar o aceite aqui. O pedido define a terceira. Quem assina está autenticado, repete a senha e marca o aceite; ficam nome, CPF, e-mail, IP, agente, data e hora e o hash assinado. O modelo traz a cláusula em que as partes admitem essa forma (MP 2.200-2/2001, art. 10, § 2º). A tela e o README dizem o que ela é e o que não é.
 
+**Quem assina é quem recebeu o e-mail.** Sem isso, o locador copiaria o link do convite, criaria a conta com os dados do inquilino e assinaria por ele. Então: o convite só sai por e-mail e o link nunca volta para o locador, em tela ou resposta; abrir o link prova que a pessoa lê aquela caixa e confirma o e-mail da conta; `SignVersion` recusa conta sem `email_verified_at` (verificação do Fortify) e grava essa data na trilha. Opção descartada: código por e-mail a cada assinatura, que repete a mesma prova. O que sobra, dito na tela e no README: o e-mail do convidado é digitado pelo locador, e nada aqui confere documento de identidade.
+
+**Fiador casado.** Fiança sem autorização do cônjuge é anulável, salvo na separação absoluta de bens (Código Civil, arts. 1.647, III, e 1.649). O contrato guarda o estado civil e o regime que o fiador declara. Fora da separação absoluta, o locador escolhe: convidar o cônjuge, que entra como mais um signatário, ou seguir, e o contrato sai com a cláusula que registra a falta da autorização. O sistema não confere certidão.
+
 ### 7. Atualização da tela: consulta periódica
 
 Opções: WebSocket (Reverb) ou `wire:poll`. O critério é a baixa aparecer em até 10 s sem recarregar. `wire:poll` de 5 s cumpre sem processo extra para quem instala. Troca-se por WebSocket quando houver conversa em tempo real, que está fora da v1.
 
 ### 8. Provedor real: Asaas, com a conta de cada locador
 
-Opções: Asaas, Mercado Pago, Pagar.me, Efí. Escolha do Asaas: Pix e boleto na mesma cobrança, multa e juros na própria cobrança, ambiente de teste aberto, referência externa para ligar ao nosso identificador. Cada locador põe a chave da própria conta, cifrada no banco: o dinheiro vai do locatário para a conta do locador e o sistema nunca o segura. Sem subconta nem divisão de pagamento, que ficam com o repasse de imobiliária, fora da v1. Como o provedor calcula multa e juros por conta própria, vale o valor pago lido de lá; diferença aparece como parcial ou excedente a devolver.
+Opções: Asaas, Mercado Pago, Pagar.me, Efí. Escolha do Asaas: Pix e boleto na mesma cobrança, ambiente de teste aberto, referência externa para ligar ao nosso identificador e para achar a cobrança depois de um timeout. Cada locador põe a chave da própria conta, cifrada no banco: o dinheiro vai do locatário para a conta do locador e o sistema nunca o segura. Sem subconta nem divisão de pagamento, que ficam com o repasse de imobiliária, fora da v1. Multa e juros são calculados só aqui: a emissão vai ao Asaas no valor do dia, sem `fine` nem `interest` (decisão 15). Valem o valor pago e a data do pagamento lidos de lá; diferença aparece como parcial ou excedente a devolver.
 
 ### 9. Régua de avisos como caixa de saída
 
-Opções: disparar e-mail dentro da baixa, fila com trabalhador, ou tabela `notices` enviada pelo agendador. Escolha: tabela. E-mail fora do ar não desfaz baixa, cada aviso sai uma vez pela chave única, e quem instala não precisa manter trabalhador de fila.
+Opções: disparar e-mail dentro da baixa, fila com trabalhador, ou tabela `notices` enviada pelo agendador. Escolha: tabela. E-mail fora do ar não desfaz baixa, e quem instala não precisa manter trabalhador de fila. Cada aviso sai uma vez pela `dedupe_key`, um texto montado por quem enfileira: `payment:{id}:received`, `charge:{id}:due-5`, `lease:{id}:adjustment:{ano}`. A chave `(charge_id, kind)` engoliria o aviso do segundo pagamento parcial e não serve a aviso sem cobrança, como o do reajuste.
 
 ### 10. Papéis por relação, 404 para o que não é seu
 
@@ -157,11 +165,51 @@ Opções: banco local sincronizado ou cache de leitura com fila de envio. Sincro
 
 ### 12. Compilação do aplicativo no GitHub Actions
 
-Opções: Bifrost (serviço pago do NativePHP), máquina do dono, GitHub Actions. O pedido define o CI: Android em Linux, iOS em macOS. Os fluxos rodam por `workflow_dispatch` e em mudança de `mobile/**`, com cancelamento do anterior, porque macOS em repositório privado gasta mais minutos. Nada disso roda antes de o dono publicar.
+Opções: Bifrost (serviço pago do NativePHP), máquina do dono, GitHub Actions. O pedido define o CI: Android em Linux, iOS em macOS. Os fluxos rodam por `workflow_dispatch` e em mudança de `mobile/**`, com cancelamento do anterior, porque macOS em repositório privado gasta mais minutos. Nada disso roda antes de o dono publicar. Por isso os dois fluxos nascem no começo da T6, com um aplicativo mínimo: se não compilar, descobre-se antes das telas, e não depois delas.
 
 ### 13. Bancos
 
 SQLite no desenvolvimento, com WAL, `busy_timeout` e transação `IMMEDIATE`. PostgreSQL 18 e MySQL 8.4 no CI. Neste Mac não há servidor de banco: a corrida em PostgreSQL usa o binário do pacote `@embedded-postgres/darwin-arm64` 18.7.0-beta.19, travado em `tools/pg/`, iniciado por script PHP.
+
+### 14. Vencimento no mês seguinte; no próprio mês, só sem garantia
+
+Opções: vencer no próprio mês da competência, vencer no mês seguinte, ou deixar livre. Vencer no próprio mês é a leitura natural e é cobrança antecipada: a lei proíbe (art. 20) e trata como contravenção (art. 43, III), salvo sem garantia (art. 42). Escolha: `leases.billing_mode`, decidido antes da T1 porque muda `DueDate` e toda cobrança.
+
+- `postpaid`, o padrão e o único aceito com garantia: a competência M vence no dia combinado de M+1.
+- `prepaid`, só com `guarantee_type = none`: vence em M, na data mais tardia entre o dia combinado e o sexto dia útil de M.
+
+`LeaseRules` recusa `prepaid` com garantia, citando os artigos. `BusinessDays` conta de segunda a sexta, menos os feriados que recebe por parâmetro; a lista dos nacionais fica em `config/rentclause.php`. `ponytail:` feriado estadual e municipal não entra sozinho; onde houver um nos primeiros dias do mês, a data pode sair um dia antes do sexto dia útil local. Quem instala acrescenta os locais na mesma lista.
+
+A cobrança nasce no primeiro dia da competência, ou na ativação, e aparece na linha do tempo com o vencimento do modo. O locatário pode pagar antes; o que a lei proíbe é exigir.
+
+### 15. Uma emissão ativa por cobrança, no valor do dia
+
+Opções: pedir Pix e boleto ao provedor a cada abertura da cobrança, guardar a emissão dentro de `charges`, ou tabela própria. A primeira cria dois Pix válidos quando o locatário abre em dois aparelhos ou tenta de novo depois de um timeout, e a chave de `payments` aceitaria as duas baixas. Escolha: `payment_requests`.
+
+`StartPayment`:
+
+1. Devolve a emissão ativa, se ela ainda vale.
+2. Senão, insere a linha `reserved` com uma `external_reference` nova. A chave única `open_charge_id` faz os concorrentes perderem; quem perde responde "gerando" e a tela consulta de novo.
+3. Só quem inseriu chama o provedor. A resposta vira `active`, com identificador, valor, validade e códigos.
+4. Timeout ou erro sem resposta deixa a linha `reserved`. A chamada seguinte assume a linha por `UPDATE` condicional (reserva com mais de 30 s), consulta o provedor pela `external_reference` e só cria de novo, com a mesma referência, se não achar. Cada tentativa fica registrada.
+
+É o que a documentação do Asaas pede ("Retries e idempotência", lida em 24/12/2026): não há cabeçalho de idempotência, timeout é resultado inconclusivo, a operação é reivindicada antes da chamada e a consulta é `GET /v3/payments?externalReference=`.
+
+**Uma regra só para atraso.** A emissão leva o valor do dia e vale até o vencimento, se a cobrança ainda não venceu, ou só naquele dia, se já está em atraso. Multa e juros nunca vão ao provedor. Emissão vencida é cancelada lá e trocada na abertura seguinte; `payments:reconcile` cancela as que sobrarem. Opção descartada: principal com `fine` e `interest` do Asaas. Seriam duas contas (juros ao mês lá, ao dia aqui), todo pagamento em atraso sobraria ou faltaria em centavos, e depois de um parcial o provedor não sabe o que já foi abatido.
+
+**Parcial.** No Asaas a cobrança tem um valor só. Parcial pelo provedor é uma emissão no valor que o locador aceita receber, criada por ele, que cancela a ativa. Boleto antigo pago depois de vencido também é parcial: falta a multa e os juros até a data do pagamento.
+
+**Cancelamento.** Baixa manual, emissão de parcial, cancelamento da cobrança e `EndLease` cancelam a emissão ativa no provedor (`DELETE /v3/payments/{id}`). Se o provedor não responder, a vaga é liberada, a emissão fica marcada para cancelar e a conciliação repete.
+
+**Pagamento que chega mesmo assim.** A baixa é gravada, porque o dinheiro entrou. `PaymentAllocation` abate até o devido e o resto vai para `payments.excess_cents`. O locador vê "excedente a devolver" e estorna pelo provedor ou registra a devolução, com motivo. Nada vira saldo.
+
+### 16. O contrato encerra pela entrega das chaves, não pelo aceite
+
+Opções: só o pedido do locatário, com o acerto aceito pelas duas partes; ou o fato registrado por quem tem o imóvel. Na primeira, o inquilino que some ou entrega as chaves sem abrir o sistema deixa o contrato cobrando para sempre, a régua avisando quem já saiu e as duas contas impossíveis de apagar. Escolha: `EndLease` grava a data da entrega das chaves, o motivo (fim do prazo, comum acordo, retomada, desocupação) e o autor. Vale a data, na hora.
+
+`LeaseRules` recusa retomada antes do fim do prazo (art. 4º). Depois do prazo, a tela mostra os arts. 46, § 2º, e 47 e guarda em qual o locador se apoia; o sistema registra a declaração, não a julga, e não substitui a ação de despejo. Sem chaves entregues, a tela avisa do art. 66.
+
+O acerto é outro registro, com a resposta do locatário: sem resposta, aceito ou contestado. Sem resposta, aparece como "não aceito". Contrato encerrado libera apagar a conta, com ou sem acerto aceito.
 
 ## Segurança
 
@@ -169,6 +217,8 @@ SQLite no desenvolvimento, com WAL, `busy_timeout` e transação `IMMEDIATE`. Po
 |---|---|
 | Trocar o número na URL ou na API | Política em toda rota, consulta a partir da pessoa, 404, matriz de acesso |
 | Aviso de pagamento forjado ou repetido | Assinatura ou token conferido, releitura no provedor, chave única do evento |
+| Locador assina no lugar do locatário ou do fiador | Convite só por e-mail, link nunca mostrado a quem convidou, assinatura só com e-mail confirmado, data da confirmação na trilha. Não confere documento, e a tela diz isso |
+| Cobrança antecipada ou retomada no meio do prazo | `LeaseRules` recusa, citando o artigo |
 | Valor adulterado no navegador ou no aplicativo | O servidor ignora valor recebido e recalcula |
 | Arquivo malicioso | Só JPEG, PNG e WebP, com limite de tamanho; a imagem é regravada (some o que não é imagem); SVG recusado; nome gerado; disco privado, sem URL pública |
 | Documento alheio | Download só por rota com política; cada acesso em `document_accesses` |
@@ -185,7 +235,11 @@ SQLite no desenvolvimento, com WAL, `busy_timeout` e transação `IMMEDIATE`. Po
 
 | O que falha | O que acontece |
 |---|---|
-| Provedor fora do ar ao criar a cobrança | A cobrança existe aqui; a tela diz que Pix e boleto não puderam ser gerados e deixa tentar de novo |
+| Provedor fora do ar ou timeout ao criar a emissão | A cobrança existe aqui; a tela diz que Pix e boleto não puderam ser gerados e deixa tentar de novo. A nova tentativa consulta pela referência externa antes de criar |
+| Cobrança aberta em dois aparelhos ao mesmo tempo | Uma emissão; o segundo recebe a mesma |
+| Pix antigo pago depois da baixa manual, do parcial ou do encerramento | A emissão foi cancelada no provedor; se o dinheiro entrar mesmo assim, vira excedente a devolver, visível para o locador |
+| Locatário some ou entrega as chaves sem abrir o sistema | O locador registra o encerramento; cobrança e régua param na data |
+| Contrato enviado com erro | O locador cancela o envio, ou o locatário recusa; a versão fica guardada e não aceita assinatura |
 | Releitura falha ao receber o aviso | 5xx, evento sem `processed_at`, o provedor reenvia |
 | Aviso nunca chega | `payments:reconcile`, agendado, acha o pagamento |
 | Aviso chega duas vezes ou em 40 processos | Uma baixa, um recibo |
@@ -235,5 +289,5 @@ No aplicativo, os mesmos nomes entram no tema do `mobile-ui` (primária, superf�
 ## O que já foi provado e o que não foi
 
 - Provado neste Mac: tela nativa testada em PHP sem SDK (`docs/prototype/native-screen-test/`); plugin local criado sem licença, biometria pela fachada do núcleo e token cifrado com `Crypt` (`docs/prototype/native-biometrics-and-vault/`).
-- Conferido na fonte em 24/12/2026: versões no Packagist e no npm; artigos 4º, 6º, 17, 20, 22, 37, 38, 42, 43, 46 e 47 da Lei 8.245/1991 no site do Planalto; documentação da versão 4 do NativePHP (arquitetura, segurança, autenticação, plugins, fila, links, banco, publicação).
+- Conferido na fonte em 24/12/2026: versões no Packagist e no npm; artigos 4º, 6º, 9º, 17, 20, 22, 23, 37, 38, 42, 43, 46, 47 e 66 da Lei 8.245/1991 e artigos 1.647 e 1.649 do Código Civil no site do Planalto; "Retries e idempotência", listar e excluir cobrança na documentação do Asaas; documentação da versão 4 do NativePHP (arquitetura, segurança, autenticação, plugins, fila, links, banco, publicação).
 - Não provado: compilar e rodar o aplicativo em Android e iOS; o Swift e o Kotlin da biometria; notificação em aparelho; o Asaas com conta de verdade. Dependem do CI no GitHub e do dono.
