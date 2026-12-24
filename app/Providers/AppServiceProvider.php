@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers;
+
+use App\Gateways\FakeGateway;
+use App\Gateways\PaymentGateway;
+use App\Models\Document;
+use App\Models\Lease;
+use App\Models\Receipt;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\PersonalAccessToken;
+use LogicException;
+
+final class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->bind(PaymentGateway::class, fn (): PaymentGateway => match (config('rentclause.payment.provider')) {
+            'fake' => new FakeGateway,
+            default => throw new LogicException('PAYMENT_PROVIDER desconhecido.'),
+        });
+    }
+
+    public function boot(): void
+    {
+        Model::shouldBeStrict(! $this->app->isProduction());
+
+        // Route::view() não tem assinatura de onde tirar o modelo, e o middleware "can" precisa dele.
+        Route::model('lease', Lease::class);
+        Route::model('receipt', Receipt::class);
+        Route::model('document', Document::class);
+
+        RateLimiter::for('webhooks', fn (Request $request): Limit => Limit::perMinute((int) config('rentclause.payment.webhooks_per_minute'))->by((string) $request->ip()));
+        RateLimiter::for('api', function (Request $request): Limit {
+            $token = $request->user()?->currentAccessToken();
+
+            return Limit::perMinute(60)->by($token instanceof PersonalAccessToken ? "token:{$token->id}" : "ip:{$request->ip()}");
+        });
+        RateLimiter::for('api-login', function (Request $request): Limit {
+            $email = is_string($request->input('email')) ? mb_strtolower(mb_trim($request->input('email'))) : '';
+
+            return Limit::perMinute(5)->by("{$email}|{$request->ip()}");
+        });
+    }
+}

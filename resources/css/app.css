@@ -1,0 +1,198 @@
+@import 'tailwindcss' source('../views');
+
+:root {
+    color-scheme: light dark;
+    --color-page: light-dark(#f4ecd8, #0b1a14);
+    --color-paper: light-dark(#fbf6e9, #12261d);
+    --color-ink: light-dark(#1c1a14, #f4ecd8);
+    --color-ink-soft: light-dark(#4f4a3c, #c9bfa5);
+    --color-rule: light-dark(#d9cba8, #2a4335);
+    --color-bottle: light-dark(#1b4332, #7fc8a0);
+    --color-on-bottle: light-dark(#fbf6e9, #0b1a14);
+    --color-brass: light-dark(#b08d3c, #d4b25a);
+    --color-seal: light-dark(#9b2c1f, #f0907f);
+}
+
+@layer base {
+    body {
+        background: var(--color-page);
+        color: var(--color-ink);
+        line-height: 1.5;
+    }
+
+    h1 {
+        font-size: 1.75rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    h2 {
+        font-size: 1.25rem;
+        font-weight: 700;
+    }
+
+    a {
+        color: var(--color-bottle);
+        text-decoration: underline;
+    }
+
+    :focus-visible {
+        outline: 3px solid var(--color-brass);
+        outline-offset: 2px;
+    }
+
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        font-variant-numeric: tabular-nums;
+    }
+
+    th,
+    td {
+        padding: 0.5rem 0.75rem 0.5rem 0;
+        border-bottom: 1px solid var(--color-rule);
+        text-align: left;
+    }
+}
+
+@layer components {
+    .shell {
+        display: grid;
+        gap: 1.5rem;
+        max-width: 72rem;
+        margin: 0 auto;
+        padding: 1.5rem 1rem 3rem;
+    }
+
+    .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1.25rem;
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid var(--color-rule);
+        background: var(--color-paper);
+    }
+
+    .topbar a {
+        padding: 0.5rem 0;
+    }
+
+    .paper {
+        display: grid;
+        gap: 1rem;
+        padding: 1.25rem;
+        border: 1px solid var(--color-rule);
+        border-radius: 2px;
+        background: var(--color-paper);
+    }
+
+    .form {
+        display: grid;
+        gap: 1rem;
+        max-width: 36rem;
+    }
+
+    .field {
+        display: grid;
+        gap: 0.25rem;
+    }
+
+    .field input,
+    .field select,
+    .field textarea {
+        width: 100%;
+        min-height: 3rem;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--color-ink-soft);
+        border-radius: 2px;
+        background: var(--color-page);
+        color: var(--color-ink);
+    }
+
+    .field textarea {
+        font-family: ui-monospace, monospace;
+        overflow-wrap: anywhere;
+    }
+
+    .check {
+        display: flex;
+        gap: 0.75rem;
+        align-items: start;
+        min-height: 3rem;
+    }
+
+    .check input {
+        width: 1.5rem;
+        height: 1.5rem;
+        flex: none;
+    }
+
+    .button {
+        justify-self: start;
+        display: inline-flex;
+        align-items: center;
+        min-height: 3rem;
+        padding: 0.5rem 1.25rem;
+        border: 1px solid var(--color-bottle);
+        border-radius: 2px;
+        background: var(--color-bottle);
+        color: var(--color-on-bottle);
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+    }
+
+    .button-plain {
+        background: transparent;
+        color: var(--color-bottle);
+    }
+
+    .error {
+        color: var(--color-seal);
+        font-weight: 600;
+    }
+
+    .soft {
+        color: var(--color-ink-soft);
+    }
+
+    .paid {
+        color: var(--color-bottle);
+        font-weight: 700;
+    }
+
+    .amount {
+        font-size: 2.5rem;
+        font-weight: 700;
+        line-height: 1.1;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .hash {
+        font-family: ui-monospace, monospace;
+        overflow-wrap: anywhere;
+    }
+
+    .simulated {
+        padding: 0.75rem 1rem;
+        border: 2px dashed var(--color-brass);
+        font-weight: 700;
+    }
+
+    .scroll-x {
+        overflow-x: auto;
+    }
+
+    .contract {
+        display: grid;
+        gap: 1rem;
+        max-width: 68ch;
+    }
+
+    .qr {
+        width: 15rem;
+        height: 15rem;
+        background: #fff;
+    }
+}

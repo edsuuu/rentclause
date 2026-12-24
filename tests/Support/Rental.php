@@ -1,0 +1,146 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support;
+
+use App\Gateways\FakeGateway;
+use App\Models\Charge;
+use App\Models\Lease;
+use App\Models\LeaseVersion;
+use App\Models\Property;
+use App\Models\Receipt;
+use App\Models\Signature;
+use App\Models\User;
+use App\Services\Billing\PaymentSync;
+use App\Services\Billing\StartPayment;
+use App\Services\Leases\DraftLease;
+use App\Services\Leases\LockVersion;
+use App\Services\Leases\SignVersion;
+
+/**
+ * Pessoas, imóveis e contratos fictícios, montados pelos mesmos serviços que as telas usam.
+ */
+final class Rental
+{
+    public const string PASSWORD = 'senha de teste';
+
+    private static int $people = 0;
+
+    public static function user(string $name = 'Pessoa de Teste', bool $isVerified = true): User
+    {
+        $number = ++self::$people;
+        $user = new User;
+        $user->forceFill([
+            'name' => $name,
+            'cpf' => self::cpf($number),
+            'email' => "pessoa{$number}@example.com",
+            'password' => self::PASSWORD,
+            'email_verified_at' => $isVerified ? '2027-01-02 12:00:00' : null,
+        ])->save();
+
+        return $user->refresh();
+    }
+
+    public static function property(User $landlord): Property
+    {
+        return Property::query()->create([
+            'landlord_id' => $landlord->id,
+            'name' => 'Casa da Rua das Acácias',
+            'street' => 'Rua das Acácias',
+            'street_number' => '120',
+            'complement' => null,
+            'district' => 'Centro',
+            'city' => 'Cidade Exemplo',
+            'state' => 'SP',
+            'postal_code' => '00000000',
+        ]);
+    }
+
+    /**
+     * @param  array<string, int|string>  $changes
+     * @return array<string, int|string>
+     */
+    public static function terms(array $changes = []): array
+    {
+        return [
+            'starts_on' => '2027-01-01',
+            'ends_on' => '2029-06-30',
+            'due_day' => 5,
+            'billing_mode' => 'postpaid',
+            'guarantee_type' => 'deposit',
+            'rent_cents' => 185_000,
+            'condo_fee_cents' => 0,
+            'property_tax_cents' => 0,
+            'discount_cents' => 0,
+            ...$changes,
+        ];
+    }
+
+    /**
+     * @param  array<string, int|string>  $changes
+     */
+    public static function draft(array $changes = [], ?User $landlord = null, ?User $tenant = null): LeaseVersion
+    {
+        $landlord ??= self::user('Locador de Teste');
+        $tenant ??= self::user('Locatário de Teste');
+
+        return app(DraftLease::class)->create(self::property($landlord), $tenant, self::terms($changes));
+    }
+
+    /**
+     * @param  array<string, int|string>  $changes
+     */
+    public static function sent(array $changes = [], ?User $landlord = null, ?User $tenant = null): LeaseVersion
+    {
+        return app(LockVersion::class)->lock(self::draft($changes, $landlord, $tenant));
+    }
+
+    /**
+     * @param  array<string, int|string>  $changes
+     */
+    public static function active(array $changes = [], ?User $landlord = null, ?User $tenant = null): Lease
+    {
+        $version = self::sent($changes, $landlord, $tenant);
+        $lease = $version->lease()->firstOrFail();
+        self::sign($version, $lease->landlord()->firstOrFail());
+        self::sign($version, $lease->tenant()->firstOrFail());
+
+        return $lease->refresh();
+    }
+
+    public static function sign(LeaseVersion $version, User $user): Signature
+    {
+        return app(SignVersion::class)->sign($version, $user, self::PASSWORD, '203.0.113.7', 'Navegador de teste');
+    }
+
+    /**
+     * Paga pelo simulador e devolve o recibo.
+     */
+    public static function pay(Charge $charge): Receipt
+    {
+        $paymentRequest = app(StartPayment::class)->start($charge);
+        $gateway = app(FakeGateway::class);
+        $gateway->pay((string) $paymentRequest->provider_payment_id);
+        app(PaymentSync::class)->receive($gateway->readWebhook($gateway->signedNotice((string) $paymentRequest->provider_payment_id, "evento-{$paymentRequest->id}")));
+
+        return Receipt::query()->whereRelation('payment', 'charge_id', $charge->id)->firstOrFail();
+    }
+
+    /**
+     * CPF com dígito válido, numa faixa que não é de ninguém.
+     */
+    public static function cpf(int $number): string
+    {
+        $digits = mb_str_pad((string) $number, 9, '0', STR_PAD_LEFT);
+        foreach ([10, 11] as $weight) {
+            $sum = 0;
+            foreach (mb_str_split($digits) as $index => $digit) {
+                $sum += (int) $digit * ($weight - $index);
+            }
+            $digits .= (string) ($sum * 10 % 11 % 10);
+        }
+
+        return $digits;
+    }
+}
