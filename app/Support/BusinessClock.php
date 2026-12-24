@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Support\Facades\Cache;
 use LogicException;
 
@@ -51,6 +52,26 @@ final class BusinessClock
         }
 
         Cache::forever(self::CACHE_KEY, CarbonImmutable::parse($instant, self::TIMEZONE)->utc()->toDateTimeString());
+    }
+
+    /**
+     * Roda com o relógio parado em $instant e devolve o relógio como estava.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $callback
+     * @return TResult
+     */
+    public static function at(string $instant, Closure $callback): mixed
+    {
+        $previous = Cache::get(self::CACHE_KEY);
+        self::fix($instant);
+
+        try {
+            return $callback();
+        } finally {
+            is_null($previous) ? Cache::forget(self::CACHE_KEY) : Cache::forever(self::CACHE_KEY, $previous);
+        }
     }
 
     private static function canBeFixed(): bool

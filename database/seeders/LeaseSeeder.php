@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Models\Lease;
+use App\Models\LeaseVersion;
 use App\Models\Property;
 use App\Models\User;
 use App\Services\Billing\GenerateCharges;
@@ -37,8 +38,7 @@ final class LeaseSeeder extends Seeder
         $tenant = User::query()->where('email', UserSeeder::CURRENT_TENANT)->firstOrFail();
         $startsOn = BusinessClock::today()->startOfMonth()->subMonth();
 
-        BusinessClock::fix($startsOn->toDateString().' 09:00');
-        try {
+        $version = BusinessClock::at($startsOn->toDateString().' 09:00', function () use ($property, $landlord, $tenant, $startsOn): LeaseVersion {
             $version = $this->lockVersion->lock($this->draftLease->create($property, $tenant, [
                 'starts_on' => $startsOn->toDateString(),
                 'ends_on' => $startsOn->addMonths(30)->subDay()->toDateString(),
@@ -53,9 +53,9 @@ final class LeaseSeeder extends Seeder
             foreach ([$landlord, $tenant] as $user) {
                 $this->signVersion->sign($version, $user, UserSeeder::PASSWORD, '203.0.113.10', 'Dados de demonstração');
             }
-        } finally {
-            BusinessClock::fix(null);
-        }
+
+            return $version;
+        });
 
         $this->generateCharges->forLease($version->lease()->firstOrFail());
     }
