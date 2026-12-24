@@ -28,11 +28,14 @@ final class AppServiceProvider extends ServiceProvider
         });
     }
 
+    /**
+     * Route::view() não tem assinatura de onde tirar o modelo, e o middleware "can" precisa dele: por isso
+     * os Route::model().
+     */
     public function boot(): void
     {
         Model::shouldBeStrict(! $this->app->isProduction());
 
-        // Route::view() não tem assinatura de onde tirar o modelo, e o middleware "can" precisa dele.
         Route::model('lease', Lease::class);
         Route::model('receipt', Receipt::class);
         Route::model('document', Document::class);
