@@ -39,7 +39,7 @@
             @elseif ($isReserved)
                 <p role="status" wire:poll.3s="openPayment">Gerando o Pix…</p>
             @else
-                <button class="button" type="button" wire:click="openPayment" wire:loading.attr="disabled">Gerar o Pix</button>
+                <button class="button" type="button" wire:click="openPayment" wire:loading.attr="disabled" wire:cloak>Gerar o Pix</button>
             @endif
         </section>
     @endif

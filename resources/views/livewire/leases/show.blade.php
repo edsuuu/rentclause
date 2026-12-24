@@ -11,7 +11,7 @@
     </article>
 
     @if ($canSend)
-        <section class="paper">
+        <section class="paper" wire:cloak>
             <h2>Enviar para assinatura</h2>
             <p>Depois de enviado, o texto trava e ninguém consegue mudar.</p>
             <div class="flex flex-wrap gap-3">
@@ -26,7 +26,7 @@
             <h2>Assinar</h2>
             <p>Esta é uma assinatura eletrônica simples. Ela registra a sua conta, o e-mail confirmado, a data, a hora, o endereço IP e o aparelho. Ela não confere documento de identidade e não usa certificado ICP-Brasil.</p>
             @if ($isEmailVerified)
-                <form class="form" wire:submit="sign">
+                <form class="form" wire:submit="sign" wire:cloak>
                     <x-ui.error name="signature" />
                     <x-ui.field name="password" label="Repita a sua senha" type="password" wire:model="password" autocomplete="current-password" required />
                     <label class="check">
@@ -48,7 +48,7 @@
     @endif
 
     @if ($needsActivation)
-        <section class="paper">
+        <section class="paper" wire:cloak>
             <p>Todos assinaram, mas o PDF ainda não foi gerado.</p>
             <button class="button" type="button" wire:click="activate" wire:loading.attr="disabled">Concluir contrato</button>
         </section>

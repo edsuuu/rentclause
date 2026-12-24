@@ -1,4 +1,4 @@
-<form class="form" wire:submit="save">
+<form class="form" wire:submit="save" wire:cloak>
     <x-ui.error name="lease" />
 
     @if (empty($properties))
