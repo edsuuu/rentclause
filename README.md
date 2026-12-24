@@ -1,0 +1,32 @@
+# rentclause
+
+Aluguel do contrato ao recibo, para quem aluga direto: o locador cria o contrato, as duas partes assinam, a cobrança do mês nasce sozinha e o recibo sai quando o pagamento entra.
+
+Em construção. Hoje funciona o caminho principal na web, com pagamento simulado, e a API que o aplicativo vai usar (`docs/api.md`). Nada é cobrado de verdade.
+
+## Rodar
+
+Precisa de PHP 8.4 com SQLite, Composer e Node 24.
+
+```sh
+composer setup
+php artisan serve --port=4760
+```
+
+Entre em `http://127.0.0.1:4760` com `locador@example.com` ou `locatario@example.com`. A senha dos dois está em `database/seeders/UserSeeder.php`. Os e-mails não saem: ficam em `storage/logs/mail.log`.
+
+A cobrança de cada mês sai do agendador do Laravel (`php artisan schedule:work`) ou de `php artisan charges:generate`. Para ver outro mês, `php artisan clock:fix "2027-03-01 09:00"`; sem a data, volta ao relógio de verdade.
+
+## Conferir
+
+```sh
+composer check          # estilo, tipos e testes
+composer race           # processos simultâneos contra as chaves únicas
+npm run e2e -- thread   # o caminho principal em Chromium, Firefox e WebKit
+```
+
+Os navegadores do último vêm de `npx playwright install`.
+
+## O que a assinatura é, e o que não é
+
+É uma assinatura eletrônica simples: guarda a conta, o e-mail confirmado, a data, o endereço IP, o aparelho e o hash do texto. Ela não confere documento de identidade e não usa certificado ICP-Brasil. O modelo de contrato precisa de revisão de um advogado antes do uso.
