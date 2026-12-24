@@ -29,3 +29,4 @@ Thumbs.db
 /playwright-report
 /tools/pg/node_modules
 /storage/phpstan
+/database/*.sqlite*
