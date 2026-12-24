@@ -190,6 +190,11 @@
         max-width: 68ch;
     }
 
+    .clauses {
+        display: grid;
+        gap: 0.75rem;
+    }
+
     .qr {
         width: 15rem;
         height: 15rem;
