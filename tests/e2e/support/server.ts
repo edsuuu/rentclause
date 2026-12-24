@@ -1,5 +1,5 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -7,7 +7,7 @@ class TestServer {
     private static readonly CLOCK = '2027-01-10 10:00';
 
     private readonly root = fileURLToPath(new URL('../../../', import.meta.url));
-    private readonly directory = mkdtempSync('/private/tmp/rentclause-');
+    private readonly directory = mkdtempSync(join(realpathSync('/tmp'), 'rentclause-'));
     private readonly port: string;
     private process?: ChildProcess;
 
