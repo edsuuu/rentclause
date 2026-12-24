@@ -15,7 +15,9 @@ use App\Models\PaymentRequest;
 use App\Models\Receipt;
 use App\Services\Billing\StartPayment;
 use App\Support\BusinessClock;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\FlakyGateway;
@@ -95,6 +97,20 @@ test('emissão vencida dá lugar a outra', function (): void {
         ->and($first->refresh()->status)->toBe(PaymentRequestStatus::Expired)
         ->and($second->expires_on->toDateString())->toBe('2027-02-06')
         ->and($second->isUsable())->toBeTrue();
+});
+
+test('cobrança paga no meio da abertura não ganha outro Pix', function (): void {
+    $gateway = FlakyGateway::install();
+    $charge = charge();
+    DB::listen(function (QueryExecuted $query): void {
+        if (str_starts_with($query->sql, 'insert') && str_contains($query->sql, 'payment_requests')) {
+            Charge::query()->update(['status' => ChargeStatus::Paid]);
+        }
+    });
+
+    expect(fn () => start($charge))->toThrow(PaymentException::class)
+        ->and($gateway->creations)->toBe(0)
+        ->and(PaymentRequest::query()->count())->toBe(0);
 });
 
 test('o aviso assinado dá a baixa e emite o recibo, e repetido não faz nada', function (): void {

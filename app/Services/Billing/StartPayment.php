@@ -54,14 +54,12 @@ final class StartPayment
 
     /**
      * A linha é gravada antes de chamar o provedor. A chave única de open_charge_id deixa um só passar,
-     * e quem perde recebe a emissão de quem ganhou.
+     * e quem perde recebe a emissão de quem ganhou. A cobrança é relida depois da reserva porque a baixa
+     * libera a chave na mesma transação em que marca a cobrança como paga.
      */
     private function reserve(Charge $charge): PaymentRequest
     {
-        $charge->refresh();
-        if ($charge->status !== ChargeStatus::Open) {
-            throw new PaymentException('Esta cobrança não está em aberto.');
-        }
+        $this->assertOpen($charge);
 
         $externalReference = 'rentclause-'.Str::uuid();
         $insertedRows = PaymentRequest::query()->insertOrIgnore([
@@ -83,8 +81,22 @@ final class StartPayment
         }
 
         $paymentRequest = PaymentRequest::query()->where('external_reference', $externalReference)->firstOrFail();
+        try {
+            $this->assertOpen($charge);
+        } catch (PaymentException $exception) {
+            $paymentRequest->delete();
+
+            throw $exception;
+        }
 
         return $this->paymentSync->activate($paymentRequest, $this->gateway->create($paymentRequest));
+    }
+
+    private function assertOpen(Charge $charge): void
+    {
+        if ($charge->refresh()->status !== ChargeStatus::Open) {
+            throw new PaymentException('Esta cobrança não está em aberto.');
+        }
     }
 
     /**
