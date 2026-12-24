@@ -1,0 +1,76 @@
+{
+    "data": {
+        "id": 1,
+        "status": "active",
+        "role": "tenant",
+        "property": {
+            "address": "Rua das Acácias, 120, Centro, Cidade Exemplo/SP, CEP 00000-000",
+            "city": "Cidade Exemplo",
+            "name": "Casa da Rua das Acácias"
+        },
+        "starts_on": "2027-01-01",
+        "ends_on": "2029-06-30",
+        "due_day": 5,
+        "billing_mode": "postpaid",
+        "guarantee_type": "deposit",
+        "rent_cents": 185000,
+        "version": {
+            "number": 1,
+            "status": "signed",
+            "content_sha256": "a5e4574862128e51a6366e1a1af14193b8081212473d92f167e81ce94611e4f4",
+            "parties": [
+                {
+                    "role": "landlord",
+                    "name": "Helena Exemplo"
+                },
+                {
+                    "role": "tenant",
+                    "name": "Bruno Exemplo"
+                }
+            ],
+            "clauses": [
+                {
+                    "text": "O locador aluga ao locatário o imóvel situado em Rua das Acácias, 120, Centro, Cidade Exemplo/SP, CEP 00000-000, para moradia.",
+                    "title": "Imóvel e uso"
+                },
+                {
+                    "text": "O aluguel começa em 01/01/2027 e termina em 30/06/2029. Durante o prazo, o locador não pode retomar o imóvel (Lei 8.245/1991, art. 4º).",
+                    "title": "Prazo"
+                },
+                {
+                    "text": "O aluguel é de R$ 1.850,00 por mês. Condomínio: R$ 400,00 por mês. Mês incompleto, no começo ou no fim do contrato, é cobrado pelos dias de uso.",
+                    "title": "Valor"
+                },
+                {
+                    "text": "O aluguel de cada mês vence no dia 5 do mês seguinte ao de uso. Se o mês não tiver esse dia, vence no último dia dele.",
+                    "title": "Vencimento"
+                },
+                {
+                    "text": "A garantia deste contrato é: Caução em dinheiro. É a única (Lei 8.245/1991, art. 37, parágrafo único).",
+                    "title": "Garantia"
+                },
+                {
+                    "text": "O locador entrega recibo com cada valor pago separado, sem recibo genérico (Lei 8.245/1991, art. 22, VI).",
+                    "title": "Recibo"
+                },
+                {
+                    "text": "As partes admitem como forma de assinatura deste contrato a assinatura eletrônica simples feita neste sistema, com a conta de cada uma, senha repetida e registro de data, hora, endereço IP e aparelho (Medida Provisória 2.200-2/2001, art. 10, § 2º). Ela não usa certificado ICP-Brasil.",
+                    "title": "Assinatura eletrônica"
+                }
+            ],
+            "signatures": [
+                {
+                    "role": "landlord",
+                    "name": "Helena Exemplo",
+                    "signed_at": "2027-02-10T12:00:00Z"
+                },
+                {
+                    "role": "tenant",
+                    "name": "Bruno Exemplo",
+                    "signed_at": "2027-02-10T12:00:00Z"
+                }
+            ],
+            "has_pdf": true
+        }
+    }
+}

@@ -1,0 +1,17 @@
+{
+    "message": "Preencha o e-mail. (e mais 3 erros)",
+    "errors": {
+        "email": [
+            "Preencha o e-mail."
+        ],
+        "password": [
+            "Preencha a senha."
+        ],
+        "device_name": [
+            "Preencha o nome do aparelho."
+        ],
+        "platform": [
+            "Preencha o sistema do aparelho."
+        ]
+    }
+}

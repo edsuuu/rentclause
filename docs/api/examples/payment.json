@@ -1,0 +1,10 @@
+{
+    "data": {
+        "status": "active",
+        "amount_cents": 225000,
+        "expires_on": "2027-03-05",
+        "pix_code": "00020126420014br.gov.bcb.pix0120simulado@example.com52040000530398654072250.005802BR5923SIMULADO nada e cobrado6008SIMULADO62130509SIMULADO263043A4B",
+        "is_simulated": true,
+        "simulator_url": "https://rentclause.example/simulador/sim_exemplo"
+    }
+}

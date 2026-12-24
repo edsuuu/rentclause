@@ -1,0 +1,33 @@
+{
+    "data": {
+        "id": 1,
+        "lease_id": 1,
+        "role": "tenant",
+        "property_name": "Casa da Rua das Acácias",
+        "competence": "2027-01",
+        "competence_label": "janeiro de 2027",
+        "due_on": "2027-02-10",
+        "status": "paid",
+        "is_overdue": false,
+        "total_cents": 225000,
+        "items": [
+            {
+                "kind": "rent",
+                "description": "Aluguel de janeiro de 2027",
+                "amount_cents": 185000
+            },
+            {
+                "kind": "condo_fee",
+                "description": "Condomínio de janeiro de 2027",
+                "amount_cents": 40000
+            }
+        ],
+        "payments": [
+            {
+                "amount_cents": 225000,
+                "paid_at": "2027-02-10T12:00:00Z",
+                "receipt_id": 1
+            }
+        ]
+    }
+}
