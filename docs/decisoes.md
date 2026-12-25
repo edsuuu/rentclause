@@ -41,3 +41,18 @@ Decisão tomada durante uma tarefa continua indo para `docs/decisions/T<n>.md`.
 ## O que mudou no tamanho das tarefas
 
 Continuam nove. T1 e T5 passaram de `high` para `xhigh`: a T1 ganhou a emissão única, o modo de vencimento e a confirmação de e-mail; a T5 ganhou o encerramento pelo locador, cancelar e recusar, período cruzado e o cônjuge do fiador. A T6 começa pelos dois fluxos do CI com um aplicativo mínimo.
+
+## Só a web (25/12/2026)
+
+O dono cortou os aplicativos de Android e iOS. O que falta do plano foi redividido em cinco etapas em sequência, e estas decisões valem mais que o texto antigo do plano.
+
+| Decisão | Opções | Escolha e motivo |
+|---|---|---|
+| O que sai | Manter `mobile/` para depois; tirar tudo | Tirar: T6 (aplicativo), T7, critérios 42 a 48, decisões 1, 2, 11 e 12 da arquitetura, `docs/prototype/`, `devices`, notificação e o `PushSender`. O histórico do git guarda |
+| API `/api/v1` que a T1 entregou | Remover; deixar como está; completar | Deixar como está, sem crescer. São 14 rotas com teste e matriz de acesso; remover mexe em teste que passa e ninguém pediu, e completar era só para o aplicativo. Tela de aparelhos não entra. Remover depois é um commit |
+| Teste de navegador | Rodar no Mac, como o plano dizia; rodar no GitHub Actions | GitHub Actions, em push para `work/web`, com as fotos como artefato. Navegador no Mac já travou a máquina. `BUILD` e `SCREEN` do plano deixam de existir; os envios são juntados para poupar minutos |
+| Corrida em PostgreSQL e MySQL | `tools/pg` com PostgreSQL embutido no Mac; serviço do CI | Serviço do CI. Agora há push, e o binário embutido seria uma dependência a mais numa máquina sem folga. `composer race:pg` e `tools/pg` saem |
+| Foto de vistoria repetida | `client_uuid` única; nada | Nada: a chave existia para a fila do aplicativo sem internet. Na web, o botão trava enquanto envia |
+| Contraste | Conferir a olho; `@axe-core/playwright` | `@axe-core/playwright`, em versão exata, só no teste. É a única dependência nova |
+| Alvo de toque | 24 px do critério 39; 44 px | 44 px em toda tela, 48 px na área do locatário |
+| Comando pesado | `vez pesado 3` do plano; `vez pesado 1` | `python3 ../programa/bin/vez pesado 1 <comando>` para instalação, build e suíte de testes |
