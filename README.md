@@ -17,6 +17,12 @@ Entre em `http://127.0.0.1:4760` com `locador@example.com` ou `locatario@example
 
 A cobrança de cada mês sai do agendador do Laravel (`php artisan schedule:work`) ou de `php artisan charges:generate`. Para ver outro mês, `php artisan clock:fix "2027-03-01 09:00"`; sem a data, volta ao relógio de verdade.
 
+O agendador também manda os e-mails (`php artisan notices:send`) e relê no provedor o que ficou pela metade (`php artisan payments:reconcile`). Para ver a conciliação trabalhar, ponha `FAKE_NOTICES=dropped` no `.env`: o simulador paga e não avisa.
+
+## Receber de verdade
+
+`PAYMENT_PROVIDER=asaas` liga Pix e boleto pelo Asaas, na conta de cada locador. **Isso ainda não foi testado com uma conta real**, e falta a tela em que o locador liga a conta. O que foi conferido está em `docs/decisions/E2.md`.
+
 ## Conferir
 
 ```sh
