@@ -1,0 +1,10 @@
+[
+    { "name": "chamados-do-locador", "account": "locador@example.com", "path": "/locador/chamados" },
+    { "name": "chamados-vazio", "account": "vazia@example.com", "path": "/locador/chamados" },
+    { "name": "chamado-do-locador", "account": "locador@example.com", "path": "/locador/chamados", "open": "Mancha de água" },
+    { "name": "chamado-da-administradora", "account": "administradora@example.com", "path": "/locador/chamados", "open": "Mancha de água" },
+    { "name": "chamados-do-locatario", "account": "moradora@example.com", "path": "/locatario/chamados" },
+    { "name": "chamados-do-locatario-vazio", "account": "vazia@example.com", "path": "/locatario/chamados" },
+    { "name": "chamado-do-locatario", "account": "moradora@example.com", "path": "/locatario/chamados", "open": "Mancha de água" },
+    { "name": "chamado-resolvido", "account": "moradora@example.com", "path": "/locatario/chamados", "open": "Tomada da sala" }
+]

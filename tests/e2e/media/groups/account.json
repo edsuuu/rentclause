@@ -1,0 +1,10 @@
+[
+    { "name": "privacidade", "path": "/privacidade" },
+    { "name": "administradores", "account": "locador@example.com", "path": "/locador/administradores" },
+    { "name": "administradores-convite", "account": "convitadm@example.com", "path": "/locador/administradores" },
+    { "name": "painel-da-administradora", "account": "administradora@example.com", "path": "/locador" },
+    { "name": "painel-do-financeiro", "account": "financeiro@example.com", "path": "/locador" },
+    { "name": "conta-com-contrato", "account": "moradora@example.com", "path": "/locatario/conta" },
+    { "name": "conta-sem-contrato", "account": "vazia@example.com", "path": "/locador/conta" },
+    { "name": "conta-do-fiador", "account": "fiador@example.com", "path": "/fiador/conta" }
+]

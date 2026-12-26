@@ -67,6 +67,7 @@ test('convida quem não tem conta, e a pessoa aceita pelo link do e-mail', async
     await guest.getByLabel('CPF').fill('00000099970');
     await guest.getByLabel('Senha', { exact: true }).fill(PASSWORD);
     await guest.getByLabel('Repita a senha').fill(PASSWORD);
+    await guest.getByLabel('Li e aceito o aviso de privacidade.').check();
     await guest.getByRole('button', { name: 'Criar conta' }).click();
     await guest.getByRole('button', { name: 'Aceitar convite' }).click();
     await expect(guest.getByText('Convite aceito e e-mail confirmado.')).toBeVisible();
