@@ -9,6 +9,7 @@ enum SignatoryRole: string
     case Landlord = 'landlord';
     case Tenant = 'tenant';
     case Guarantor = 'guarantor';
+    case GuarantorSpouse = 'guarantor_spouse';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum SignatoryRole: string
             self::Landlord => 'Locador',
             self::Tenant => 'Locatário',
             self::Guarantor => 'Fiador',
+            self::GuarantorSpouse => 'Cônjuge do fiador',
         };
     }
 }

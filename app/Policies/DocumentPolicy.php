@@ -12,6 +12,9 @@ final class DocumentPolicy
 {
     public function view(User $user, Document $document): Response
     {
-        return $document->lease()->firstOrFail()->isVisibleTo($user) ? Response::allow() : Response::denyAsNotFound();
+        $lease = $document->lease()->firstOrFail();
+        $isForGuarantor = in_array($document->kind, ['contract', 'addendum'], true);
+
+        return $lease->isVisibleTo($user) || ($isForGuarantor && $lease->isReadableBy($user)) ? Response::allow() : Response::denyAsNotFound();
     }
 }

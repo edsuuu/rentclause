@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Domain\InvitationStatus;
+use App\Domain\SignatoryRole;
 use App\Support\BusinessClock;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,6 +29,16 @@ final class Invitation extends Model
     public function scopeOpen(Builder $query): void
     {
         $query->whereNull('used_at')->whereNull('canceled_at');
+    }
+
+    /**
+     * O convite de locatário traz as condições do contrato; o do fiador e o do cônjuge se ligam a um que existe.
+     *
+     * @param  Builder<Invitation>  $query
+     */
+    public function scopeForTenant(Builder $query): void
+    {
+        $query->where('role', SignatoryRole::Tenant);
     }
 
     public function status(): InvitationStatus
@@ -71,6 +82,7 @@ final class Invitation extends Model
     protected function casts(): array
     {
         return [
+            'role' => SignatoryRole::class,
             'terms' => 'array',
             'sent_at' => 'immutable_datetime',
             'expires_at' => 'immutable_datetime',

@@ -31,6 +31,46 @@ final class LeasePolicy
             : Response::denyAsNotFound();
     }
 
+    /**
+     * O fiador e o cônjuge entram ainda no rascunho, para declarar o estado civil; o texto só abre depois do envio.
+     */
+    public function viewAsGuarantor(User $user, Lease $lease): Response
+    {
+        return $lease->isGuaranteedBy($user) ? Response::allow() : Response::denyAsNotFound();
+    }
+
+    /**
+     * O texto do contrato, em qualquer das três áreas.
+     */
+    public function read(User $user, Lease $lease): Response
+    {
+        return $lease->isReadableBy($user) ? Response::allow() : Response::denyAsNotFound();
+    }
+
+    /**
+     * Aditivo, reajuste e encerramento: só do locador e só com o contrato ativo.
+     */
+    public function manageActive(User $user, Lease $lease): Response
+    {
+        return $lease->landlord_id === $user->id && $lease->status === LeaseStatus::Active
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
+    public function settle(User $user, Lease $lease): Response
+    {
+        return $lease->landlord_id === $user->id && $lease->status === LeaseStatus::Ended
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
+    public function answerSettlement(User $user, Lease $lease): Response
+    {
+        return $lease->tenant_id === $user->id && $lease->status === LeaseStatus::Ended
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
     public function update(User $user, Lease $lease): Response
     {
         return $lease->landlord_id === $user->id && $lease->status === LeaseStatus::Draft

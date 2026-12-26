@@ -11,6 +11,12 @@ enum NoticeKind: string
     case OneDayLate = 'due+1';
     case OneWeekLate = 'due+7';
     case PaymentReceived = 'received';
+    case AdjustmentDue = 'adjustment';
+    case RentAdjusted = 'adjusted';
+    case ExitRequested = 'exit';
+    case VersionDeclined = 'declined';
+    case LeaseEnded = 'ended';
+    case SettlementSent = 'settlement';
 
     /** A régua vai de 5 dias antes a 13 dias depois do vencimento. */
     public const int FIRST_DAY = 5;

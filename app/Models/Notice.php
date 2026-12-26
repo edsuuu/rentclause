@@ -34,6 +34,14 @@ final class Notice extends Model
     }
 
     /**
+     * @return BelongsTo<Lease, $this>
+     */
+    public function lease(): BelongsTo
+    {
+        return $this->belongsTo(Lease::class);
+    }
+
+    /**
      * @return BelongsTo<Charge, $this>
      */
     public function charge(): BelongsTo

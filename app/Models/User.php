@@ -41,12 +41,17 @@ final class User extends Authenticatable implements MustVerifyEmail
         return $this->acceptedInvitations()->exists();
     }
 
+    public function isGuarantor(): bool
+    {
+        return Lease::query()->guaranteedBy($this)->exists();
+    }
+
     /**
      * @return HasMany<Invitation, $this>
      */
     public function acceptedInvitations(): HasMany
     {
-        return $this->hasMany(Invitation::class);
+        return $this->hasMany(Invitation::class)->forTenant();
     }
 
     /**
