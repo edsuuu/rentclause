@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Domain\ChargeStatus;
 use App\Domain\Competence;
+use App\Domain\NoticeKind;
 use App\Support\BusinessClock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -39,9 +40,34 @@ final class Charge extends Model
             ->orderBy('id');
     }
 
+    /**
+     * Trava a cobrança até o fim da transação e a devolve relida. Todo serviço que mexe no dinheiro dela
+     * começa por aqui: o UPDATE enfileira os concorrentes nos três bancos, e o MySQL só passa a ler o que
+     * já foi gravado se nenhuma consulta vier antes.
+     */
+    public static function claim(int $chargeId): self
+    {
+        self::query()->whereKey($chargeId)->update(['updated_at' => now()]);
+
+        return self::query()->findOrFail($chargeId);
+    }
+
     public function isOverdue(): bool
     {
         return $this->status === ChargeStatus::Open && $this->due_on->isBefore(BusinessClock::today());
+    }
+
+    /**
+     * O passo da régua de avisos em que esta cobrança está hoje.
+     */
+    public function reminderToday(): ?NoticeKind
+    {
+        return NoticeKind::reminderFor((int) $this->due_on->diffInDays(BusinessClock::today()));
+    }
+
+    public function landlordId(): int
+    {
+        return $this->lease()->firstOrFail()->landlord_id;
     }
 
     public function competenceLabel(): string
@@ -89,6 +115,7 @@ final class Charge extends Model
         return [
             'status' => ChargeStatus::class,
             'due_on' => 'immutable_date',
+            'canceled_at' => 'immutable_datetime',
         ];
     }
 }

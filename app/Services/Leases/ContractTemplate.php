@@ -37,6 +37,7 @@ final class ContractTemplate
             ],
             ['title' => 'Valor', 'text' => $this->amounts($content)],
             ['title' => 'Vencimento', 'text' => $this->dueDate($content)],
+            ...$this->lateFees($content),
             ['title' => 'Garantia', 'text' => $this->guarantee($content)],
             [
                 'title' => 'Recibo',
@@ -76,6 +77,30 @@ final class ContractTemplate
         return BillingMode::from($content['billing_mode']) === BillingMode::Postpaid
             ? "O aluguel de cada mês vence no dia {$content['due_day']} do mês seguinte ao de uso. Se o mês não tiver esse dia, vence no último dia dele."
             : "O aluguel de cada mês vence no dia {$content['due_day']} do próprio mês de uso, e nunca antes do sexto dia útil, porque este contrato não tem garantia (Lei 8.245/1991, art. 42).";
+    }
+
+    /**
+     * Sem multa nem juros combinados não há cláusula, e o atraso não acrescenta nada à cobrança.
+     *
+     * @param  array<string, mixed>  $content
+     * @return array<int, array{title: string, text: string}>
+     */
+    private function lateFees(array $content): array
+    {
+        $fees = [];
+        if (($content['fine_basis_points'] ?? 0) > 0) {
+            $fees[] = 'multa de '.$this->percent($content['fine_basis_points']).', uma vez, sobre o que ficou em aberto no vencimento';
+        }
+        if (($content['monthly_interest_basis_points'] ?? 0) > 0) {
+            $fees[] = 'juros simples de '.$this->percent($content['monthly_interest_basis_points']).' ao mês, contados por dia (um trinta avos por dia) sobre o saldo em aberto';
+        }
+
+        return empty($fees) ? [] : [['title' => 'Atraso', 'text' => 'Em atraso, são devidos '.implode(' e ', $fees).'. Pagamento parcial abate primeiro os juros, depois a multa e por último o principal (Código Civil, art. 354).']];
+    }
+
+    private function percent(int $basisPoints): string
+    {
+        return intdiv($basisPoints, 100).($basisPoints % 100 === 0 ? '' : ','.mb_rtrim(sprintf('%02d', $basisPoints % 100), '0')).'%';
     }
 
     /**

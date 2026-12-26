@@ -12,6 +12,11 @@ enum NoticeKind: string
     case OneWeekLate = 'due+7';
     case PaymentReceived = 'received';
 
+    /** A régua vai de 5 dias antes a 13 dias depois do vencimento. */
+    public const int FIRST_DAY = 5;
+
+    public const int LAST_DAY = 13;
+
     /**
      * O passo da régua para quem está a $days do vencimento (negativo é antes). Cada passo tem folga, para
      * o dia em que o agendador não rodou não engolir o aviso.
@@ -19,10 +24,10 @@ enum NoticeKind: string
     public static function reminderFor(int $days): ?self
     {
         return match (true) {
-            $days >= -5 && $days < 0 => self::DueSoon,
+            $days >= -self::FIRST_DAY && $days < 0 => self::DueSoon,
             $days === 0 => self::DueToday,
             $days >= 1 && $days < 7 => self::OneDayLate,
-            $days >= 7 && $days < 14 => self::OneWeekLate,
+            $days >= 7 && $days <= self::LAST_DAY => self::OneWeekLate,
             default => null,
         };
     }

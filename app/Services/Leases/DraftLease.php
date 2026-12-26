@@ -26,12 +26,16 @@ final class DraftLease
     private const array TERM_KEYS = [
         'starts_on', 'ends_on', 'due_day', 'billing_mode', 'guarantee_type',
         'rent_cents', 'condo_fee_cents', 'property_tax_cents', 'discount_cents',
+        'fine_basis_points', 'monthly_interest_basis_points',
     ];
+
+    /** A multa não passa do valor devido (Código Civil, art. 412). */
+    private const int MAX_BASIS_POINTS = 10_000;
 
     public function __construct(private readonly ContractTemplate $template) {}
 
     /**
-     * @param  array{starts_on: string, ends_on: string, due_day: int, billing_mode: string, guarantee_type: string, rent_cents: int, condo_fee_cents: int, property_tax_cents: int, discount_cents: int}  $terms
+     * @param  array{starts_on: string, ends_on: string, due_day: int, billing_mode: string, guarantee_type: string, rent_cents: int, condo_fee_cents: int, property_tax_cents: int, discount_cents: int, fine_basis_points?: int, monthly_interest_basis_points?: int}  $terms
      *
      * @throws LeaseException
      * @throws LeaseRuleViolation
@@ -56,7 +60,7 @@ final class DraftLease
     }
 
     /**
-     * @param  array{starts_on: string, ends_on: string, due_day: int, billing_mode: string, guarantee_type: string, rent_cents: int, condo_fee_cents: int, property_tax_cents: int, discount_cents: int}  $terms
+     * @param  array{starts_on: string, ends_on: string, due_day: int, billing_mode: string, guarantee_type: string, rent_cents: int, condo_fee_cents: int, property_tax_cents: int, discount_cents: int, fine_basis_points?: int, monthly_interest_basis_points?: int}  $terms
      *
      * @throws LeaseException
      * @throws LeaseRuleViolation
@@ -98,6 +102,12 @@ final class DraftLease
 
         if ($terms['discount_cents'] >= $terms['rent_cents'] + $terms['condo_fee_cents'] + $terms['property_tax_cents']) {
             throw new LeaseException('O desconto precisa ser menor que a soma dos valores do mês.');
+        }
+
+        foreach (['fine_basis_points', 'monthly_interest_basis_points'] as $key) {
+            if (($terms[$key] ?? 0) < 0 || ($terms[$key] ?? 0) > self::MAX_BASIS_POINTS) {
+                throw new LeaseException('A multa e os juros por atraso precisam ficar entre 0% e 100%.');
+            }
         }
 
         LeaseRules::assertBillingMode(BillingMode::from($terms['billing_mode']), GuaranteeType::from($terms['guarantee_type']));

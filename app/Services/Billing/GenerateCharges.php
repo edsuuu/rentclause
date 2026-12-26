@@ -14,6 +14,7 @@ use App\Domain\Proration;
 use App\Models\Charge;
 use App\Models\ChargeItem;
 use App\Models\Lease;
+use App\Models\LeaseTerm;
 use App\Support\BusinessClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -71,15 +72,19 @@ final class GenerateCharges
 
     private function create(Lease $lease, Competence $competence): int
     {
-        $items = $this->items($lease, $competence);
+        [$firstUsedOn, $lastUsedOn] = $this->usedDays($lease, $competence);
+        $term = $lease->terms()->whereDate('starts_on', '<=', $firstUsedOn->toDateString())->reorder('starts_on', 'desc')->firstOrFail();
+        $items = $this->items($term, $competence, $firstUsedOn, $lastUsedOn);
 
-        return DB::transaction(function () use ($lease, $competence, $items): int {
+        return DB::transaction(function () use ($lease, $competence, $term, $items): int {
             $insertedRows = Charge::query()->insertOrIgnore([
                 'lease_id' => $lease->id,
                 'competence' => $competence->toString(),
                 'due_on' => $this->dueOn($lease, $competence)->toDateString(),
                 'status' => ChargeStatus::Open->value,
                 'total_cents' => array_sum(array_column($items, 'amount_cents')),
+                'fine_basis_points' => $term->fine_basis_points,
+                'monthly_interest_basis_points' => $term->monthly_interest_basis_points,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -95,11 +100,11 @@ final class GenerateCharges
     }
 
     /**
-     * Vale o valor vigente no primeiro dia de uso dentro da competência.
+     * O primeiro e o último dia de uso dentro da competência. Vale o valor vigente no primeiro.
      *
-     * @return array<int, array{kind: string, description: string, amount_cents: int}>
+     * @return array{CarbonImmutable, CarbonImmutable}
      */
-    private function items(Lease $lease, Competence $competence): array
+    private function usedDays(Lease $lease, Competence $competence): array
     {
         $firstUsedOn = max($lease->starts_on, CarbonImmutable::instance($competence->firstDay()));
         $lastUsedOn = CarbonImmutable::instance($competence->lastDay());
@@ -107,7 +112,14 @@ final class GenerateCharges
             $lastUsedOn = min($lastUsedOn, $lease->keys_returned_on);
         }
 
-        $term = $lease->terms()->whereDate('starts_on', '<=', $firstUsedOn->toDateString())->reorder('starts_on', 'desc')->firstOrFail();
+        return [$firstUsedOn, $lastUsedOn];
+    }
+
+    /**
+     * @return array<int, array{kind: string, description: string, amount_cents: int}>
+     */
+    private function items(LeaseTerm $term, Competence $competence, CarbonImmutable $firstUsedOn, CarbonImmutable $lastUsedOn): array
+    {
         $usedDays = $lastUsedOn->day - $firstUsedOn->day + 1;
         $suffix = $usedDays === $competence->days() ? '' : " ({$usedDays} de {$competence->days()} dias)";
 

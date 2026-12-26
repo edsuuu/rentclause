@@ -73,6 +73,8 @@ final class ActivateLease
                 'condo_fee_cents' => $content['condo_fee_cents'],
                 'property_tax_cents' => $content['property_tax_cents'],
                 'discount_cents' => $content['discount_cents'],
+                'fine_basis_points' => $content['fine_basis_points'] ?? 0,
+                'monthly_interest_basis_points' => $content['monthly_interest_basis_points'] ?? 0,
             ]);
 
             $lease->update(['status' => LeaseStatus::Active, 'activated_at' => BusinessClock::now()]);
