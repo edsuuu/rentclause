@@ -31,7 +31,12 @@ function expectExample(string $name, TestResponse $response): void
     }
 
     // PostgreSQL e MySQL não voltam a numeração quando o teste desfaz a transação: o número do registro não conta.
-    $withoutIds = fn (string $json): string => (string) preg_replace('/"((?:\w+_)?id)": \d+/', '"$1": 1', $json);
+    // Ele também entra no fim do código Pix, com o CRC, e no hash do contrato.
+    $withoutIds = fn (string $json): string => (string) preg_replace(
+        ['/"((?:\w+_)?id)": \d+/', '/62\d{2}05\d{2}SIMULADO\d+6304[0-9A-F]{4}/', '/"content_sha256": "[0-9a-f]{64}"/'],
+        ['"$1": 1', 'SIMULADO', '"content_sha256": "hash"'],
+        $json,
+    );
 
     expect($withoutIds($body))->toBe($withoutIds((string) file_get_contents($path)), "docs/api/examples/{$name}.json não é mais o que a API responde");
 }
