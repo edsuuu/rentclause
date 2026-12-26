@@ -8,13 +8,13 @@ Os números 42 a 48 eram do aplicativo de celular, que saiu do projeto.
 
 | Prova | Comando | Resultado |
 |---|---|---|
-| Estilo, tipos e testes, em SQLite | `composer check` | Pint certo, Larastan `[OK] No errors`, `470 passed (5451 assertions)` |
+| Estilo, tipos e testes, em SQLite | `composer check` | Pint certo, Larastan `[OK] No errors`, `470 passed (5452 assertions)` |
 | Processos simultâneos, em SQLite | `composer race` | `12 passed (38 assertions)` |
-| A mesma suíte e a corrida em PostgreSQL 18 e MySQL 8.4 | jobs `databases` do CI | PostgreSQL: `470 passed (5384 assertions)` e `12 passed`. MySQL: `470 passed (5415 assertions)` e `12 passed` |
-| Telas em Chromium, Firefox e WebKit | jobs `e2e` do CI | `140 passed` em cada motor. No Chromium, mais 105 grupos de fotos e a gravação do vídeo |
-| Instalação só pelo README | clone limpo, `composer setup`, `composer serve` | Saída 0. Sete contas de exemplo entraram por `curl`, com resposta 200 |
+| A mesma suíte e a corrida em PostgreSQL 18 e MySQL 8.4 | jobs `databases` do CI | PostgreSQL: `470 passed (5385 assertions)` e `12 passed`. MySQL: `470 passed (5416 assertions)` e `12 passed` |
+| Telas em Chromium, Firefox e WebKit | jobs `e2e` do CI | `140 passed` em cada motor. No Chromium, mais 105 testes de foto e a gravação do vídeo |
+| Instalação só pelo README | clone limpo, `composer setup`, `composer serve` | No commit `6d10327`, saída 0. Sete contas de exemplo entraram por `curl`, com resposta 200 |
 
-O CI é o fluxo `web`, corrida [51912176916](https://github.com/edsuuu/rentclause/actions/runs/51912176916), no commit `6d10327`. Os nomes de teste abaixo se acham com `vendor/bin/pest --filter="<nome>"`, e os de navegador estão em `tests/e2e/`.
+O CI é o fluxo `web`, corrida [51913979726](https://github.com/edsuuu/rentclause/actions/runs/51913979726), no commit `46dbe33`. Os nomes de teste abaixo se acham com `vendor/bin/pest --filter="<nome>"`, e os de navegador estão em `tests/e2e/`.
 
 ## Fio principal
 
@@ -108,7 +108,7 @@ O CI é o fluxo `web`, corrida [51912176916](https://github.com/edsuuu/rentclaus
 |---|---|---|
 | 49 | Passou | `RepositoryTest`, "os arquivos de um repositório público existem", e o CI |
 | 50 | Passou. **Publicação: não provada** | `site.spec.ts`, nos três motores, e `RepositoryTest`. `pages.yml` existe e nunca rodou: o GitHub responde que ele nem está na `main` |
-| 51 | Passou | `RepositoryTest`, "nenhum arquivo versionado tem caminho pessoal, e-mail de verdade ou segredo". No histórico inteiro: `git log --all -p \| grep -c '/Users/'` dá 0, a busca por formatos de chave dá 0, e os e-mails são de exemplo, do GitHub ou dos autores de pacotes no `composer.lock` |
+| 51 | Passou | `RepositoryTest`, "nenhum arquivo versionado tem caminho pessoal, e-mail de verdade ou segredo". No histórico inteiro: `git log --all -p \| grep -cE '/(Users\|home)/[a-z]'` dá 0, a busca por formatos de chave dá 0, e os e-mails são de exemplo, do GitHub ou dos autores de pacotes no `composer.lock` |
 
 ## Defeitos achados nesta etapa
 
