@@ -1,0 +1,20 @@
+name: Uma ideia
+description: Algo que falta, ou uma regra que devia ser outra.
+labels: [ideia]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: O problema
+      description: Quem passa por isso, e quando. O que fica fora de propósito está no fim de docs/objetivo.md.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Como você resolveria
+  - type: input
+    id: law
+    attributes:
+      label: Se vem da lei, o artigo
+      placeholder: Lei 8.245/1991, art. 23

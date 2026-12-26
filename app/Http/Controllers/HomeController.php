@@ -12,8 +12,13 @@ final class HomeController
     public function __invoke(Request $request): RedirectResponse
     {
         $user = $request->user();
-        $isOnlyTenant = $user?->isTenant() === true && ! $user->isLandlord();
 
-        return redirect()->route($isOnlyTenant ? 'tenant.dashboard' : 'landlord.dashboard');
+        return redirect()->route(match (true) {
+            is_null($user) || $user->isLandlord() => 'landlord.dashboard',
+            $user->isTenant() || $user->isInvited() => 'tenant.dashboard',
+            ! empty($user->managerPermissions()) => 'landlord.dashboard',
+            $user->isGuarantor() => 'guarantor.leases.index',
+            default => 'landlord.dashboard',
+        });
     }
 }

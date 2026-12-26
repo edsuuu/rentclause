@@ -8,8 +8,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\Support\Rental;
 
 /*
- * docs/api/examples/*.json é o contrato com o aplicativo: aqui ele é conferido com a resposta de verdade,
- * e os testes do aplicativo leem os mesmos arquivos. Mudou a API de propósito? Rode
+ * docs/api/examples/*.json é conferido aqui com a resposta de verdade. Mudou a API de propósito? Rode
  * UPDATE_API_EXAMPLES=1 vendor/bin/pest tests/Feature/Api/ExamplesTest.php e confira o que mudou.
  */
 
@@ -31,7 +30,15 @@ function expectExample(string $name, TestResponse $response): void
         file_put_contents($path, $body);
     }
 
-    expect($body)->toBe((string) file_get_contents($path), "docs/api/examples/{$name}.json não é mais o que a API responde");
+    // PostgreSQL e MySQL não voltam a numeração quando o teste desfaz a transação: o número do registro não conta.
+    // Ele também entra no fim do código Pix, com o CRC, e no hash do contrato.
+    $withoutIds = fn (string $json): string => (string) preg_replace(
+        ['/"((?:\w+_)?id)": \d+/', '/62\d{2}05\d{2}SIMULADO\d+6304[0-9A-F]{4}/', '/"content_sha256": "[0-9a-f]{64}"/'],
+        ['"$1": 1', 'SIMULADO', '"content_sha256": "hash"'],
+        $json,
+    );
+
+    expect($withoutIds($body))->toBe($withoutIds((string) file_get_contents($path)), "docs/api/examples/{$name}.json não é mais o que a API responde");
 }
 
 /**
@@ -58,7 +65,7 @@ test('os exemplos da API são as respostas de verdade', function (): void {
     [$landlord, $tenant] = people();
     $lease = Rental::active(['condo_fee_cents' => 40_000], $landlord, $tenant);
     [$january, $february] = $lease->charges()->get()->all();
-    Rental::pay($january);
+    $receipt = Rental::pay($january);
 
     $signIn = signIn()->assertCreated();
     expectExample('auth-token', $signIn);
@@ -73,11 +80,11 @@ test('os exemplos da API são as respostas de verdade', function (): void {
     expectExample('leases', $this->getJson('/api/v1/leases')->assertOk());
     expectExample('lease', $this->getJson("/api/v1/leases/{$lease->id}")->assertOk());
     expectExample('devices', $this->getJson('/api/v1/devices')->assertOk());
-    expectExample('error-not-found', $this->getJson('/api/v1/charges/999')->assertNotFound());
+    expectExample('error-not-found', $this->getJson('/api/v1/charges/999999')->assertNotFound());
     expectExample('error-payment', $this->postJson("/api/v1/charges/{$january->id}/payment")->assertUnprocessable());
     expectExample('error-validation', $this->postJson('/api/v1/auth/token')->assertUnprocessable());
 
-    foreach (["/api/v1/leases/{$lease->id}/pdf", '/api/v1/receipts/1/pdf'] as $path) {
+    foreach (["/api/v1/leases/{$lease->id}/pdf", "/api/v1/receipts/{$receipt->id}/pdf"] as $path) {
         $response = $this->get($path)->assertOk()->assertHeader('Content-Type', 'application/pdf');
         expect($response->getContent())->toStartWith('%PDF-');
     }

@@ -1,26 +1,47 @@
-@props(['title', 'area'])
 <x-layouts.base :title="$title">
-    <header class="topbar">
-        <strong>{{ config('app.name') }}</strong>
-        <nav class="flex flex-wrap gap-x-5" aria-label="Principal">
-            @if ($area === 'landlord')
-                <a href="{{ route('landlord.dashboard') }}">Painel do locador</a>
-                <a href="{{ route('landlord.leases.create') }}">Novo contrato</a>
-                <a href="{{ route('landlord.receipts') }}">Recibos</a>
-                <a href="{{ route('tenant.dashboard') }}">Ir para a área do locatário</a>
-            @else
-                <a href="{{ route('tenant.dashboard') }}">Meu aluguel</a>
-                <a href="{{ route('tenant.receipts') }}">Recibos</a>
-                <a href="{{ route('landlord.dashboard') }}">Ir para a área do locador</a>
+    <div @class(['area', 'area-landlord' => $isLandlord, 'area-tenant' => ! $isLandlord])>
+        <header class="bar">
+            <a class="brand" href="{{ $homeUrl }}">{{ config('app.name') }}</a>
+
+            <nav class="bar-links" aria-label="Principal">
+                <x-layouts.nav :links="$links" />
+                <x-layouts.nav class="nav-more" :links="[...$moreLinks, ...$accountLinks]" />
+                <x-layouts.logout />
+            </nav>
+
+            <details class="menu">
+                <summary><x-icon.menu /> <span>Menu</span></summary>
+                <nav class="menu-links" aria-label="Menu">
+                    @if (! $hasTabs)
+                        <x-layouts.nav :links="$links" />
+                    @endif
+                    <x-layouts.nav class="nav-more" :links="[...$moreLinks, ...$accountLinks]" />
+                    <x-layouts.logout />
+                </nav>
+            </details>
+        </header>
+
+        <main class="page" id="conteudo" tabindex="-1">
+            <div class="page-head">
+                <h1>{{ $title }}</h1>
+                {{ $actions ?? '' }}
+            </div>
+            <noscript>
+                <p class="notice">O JavaScript está desligado. Dá para ler tudo; para preencher, enviar e assinar, ligue e recarregue.</p>
+            </noscript>
+            @if (session('status'))
+                <p class="notice notice-good" role="status">{{ session('status') }}</p>
             @endif
-        </nav>
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <button class="button button-plain" type="submit">Sair</button>
-        </form>
-    </header>
-    <main class="shell">
-        <h1>{{ $title }}</h1>
-        {{ $slot }}
-    </main>
+            @if ($needsConsent)
+                <p class="notice">O aviso de privacidade tem uma versão nova. <a href="{{ $accountUrl }}">Ler e aceitar em Conta</a></p>
+            @endif
+            {{ $slot }}
+        </main>
+
+        @if ($hasTabs)
+            <nav class="tabs" aria-label="Atalhos">
+                <x-layouts.nav :links="$links" />
+            </nav>
+        @endif
+    </div>
 </x-layouts.base>

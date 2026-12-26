@@ -6,6 +6,8 @@ namespace App\Models;
 
 use App\Domain\ChargeStatus;
 use App\Domain\Competence;
+use App\Domain\ManagerPermission;
+use App\Domain\NoticeKind;
 use App\Support\BusinessClock;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -26,6 +28,16 @@ final class Charge extends Model
     }
 
     /**
+     * As cobranças do lado de quem recebe: o locador e o administrador com permissão de ver o financeiro.
+     *
+     * @param  Builder<Charge>  $query
+     */
+    public function scopeManagedBy(Builder $query, User $user): void
+    {
+        $query->whereHas('lease', fn (Builder $leases) => $leases->managedBy($user, ManagerPermission::Finances));
+    }
+
+    /**
      * A cobrança em aberto que vence primeiro.
      *
      * @param  Builder<Charge>  $query
@@ -39,9 +51,62 @@ final class Charge extends Model
             ->orderBy('id');
     }
 
+    /**
+     * Trava a cobrança até o fim da transação e a devolve relida. Todo serviço que mexe no dinheiro dela
+     * começa por aqui: o UPDATE enfileira os concorrentes nos três bancos, e o MySQL só passa a ler o que
+     * já foi gravado se nenhuma consulta vier antes.
+     */
+    public static function claim(int $chargeId): self
+    {
+        self::query()->whereKey($chargeId)->update(['updated_at' => now()]);
+
+        return self::query()->findOrFail($chargeId);
+    }
+
     public function isOverdue(): bool
     {
         return $this->status === ChargeStatus::Open && $this->due_on->isBefore(BusinessClock::today());
+    }
+
+    public function statusLabel(): string
+    {
+        return match (true) {
+            $this->status === ChargeStatus::Paid => 'Paga',
+            $this->status === ChargeStatus::Canceled => 'Cancelada',
+            $this->isOverdue() => 'Em atraso',
+            default => 'Em aberto',
+        };
+    }
+
+    /**
+     * O passo da régua de avisos em que esta cobrança está hoje.
+     */
+    public function reminderToday(): ?NoticeKind
+    {
+        return NoticeKind::reminderFor((int) $this->due_on->diffInDays(BusinessClock::today()));
+    }
+
+    public function landlordId(): int
+    {
+        return $this->lease()->firstOrFail()->landlord_id;
+    }
+
+    /**
+     * Mês que começa depois da entrega das chaves. Por ele não se deve nada: o que foi pago só pode voltar.
+     */
+    public function isAfterKeys(): bool
+    {
+        $keysReturnedOn = $this->lease()->firstOrFail()->keys_returned_on;
+
+        return ! is_null($keysReturnedOn) && $this->competence > Competence::fromDate($keysReturnedOn)->toString();
+    }
+
+    /**
+     * Ainda há dinheiro do locatário nesta cobrança, contando o estorno que o provedor não concluiu.
+     */
+    public function holdsMoney(): bool
+    {
+        return $this->settled_cents > 0 || $this->payments()->whereColumn('refunded_cents', '<', 'amount_cents')->exists();
     }
 
     public function competenceLabel(): string
@@ -89,6 +154,7 @@ final class Charge extends Model
         return [
             'status' => ChargeStatus::class,
             'due_on' => 'immutable_date',
+            'canceled_at' => 'immutable_datetime',
         ];
     }
 }

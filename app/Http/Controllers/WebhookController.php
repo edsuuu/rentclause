@@ -22,6 +22,9 @@ final class WebhookController
     public function __invoke(Request $request, PaymentGateway $gateway, PaymentSync $paymentSync): JsonResponse
     {
         $notice = $gateway->readWebhook($request);
+        if (is_null($notice)) {
+            return response()->json(['message' => 'ok']);
+        }
 
         try {
             $paymentSync->receive($notice);

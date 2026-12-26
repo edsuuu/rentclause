@@ -1,62 +1,59 @@
-<div class="grid gap-6">
-    @if (is_null($charge))
-        <section class="paper">
-            <h2>Nada a pagar</h2>
-            <p>Você não tem cobrança em aberto.</p>
-            <p><a href="{{ route('tenant.receipts') }}">Ver recibos</a></p>
+<div class="stack">
+    @foreach ($toSign as $version)
+        <section class="call" wire:key="sign-{{ $loop->index }}">
+            <p><strong>{{ $version['landlord'] }}</strong> enviou {{ $version['document'] }} para você ler e assinar.</p>
+            <a class="button" href="{{ $version['url'] }}"><x-icon.file-text /> <span>Ler e assinar: {{ $version['property'] }}</span></a>
         </section>
-    @else
-        <section class="paper" @if (is_null($pixCode)) wire:init="openPayment" @endif>
-            <h2>{{ $charge['property'] }}</h2>
-            <p class="amount" data-testid="total">{{ $charge['total'] }}</p>
-            <p>
-                Referente a <strong data-testid="competence">{{ $charge['competence'] }}</strong>.
-                <span @class(['error' => $charge['isOverdue']])>{{ $charge['isOverdue'] ? 'Venceu' : 'Vence' }} em <strong data-testid="due-on">{{ $charge['due_on'] }}</strong>.</span>
-            </p>
-            <ul>
-                @foreach ($charge['items'] as $item)
-                    <li>{{ $item['description'] }}: {{ $item['amount'] }}</li>
-                @endforeach
-            </ul>
+    @endforeach
+    @foreach ($toSettle as $settlement)
+        <section class="call" wire:key="settle-{{ $loop->index }}">
+            <p>O acerto final de <strong>{{ $settlement['property'] }}</strong> espera a sua resposta.</p>
+            <a class="button" href="{{ $settlement['url'] }}"><x-icon.wallet /> Conferir o acerto</a>
+        </section>
+    @endforeach
 
-            <x-ui.error name="payment" />
-
-            @if (! is_null($pixCode))
-                <div class="grid gap-4" wire:poll.5s>
-                    @if ($isSimulated)
-                        <p class="simulated">Pagamento simulado: nada é cobrado de verdade.</p>
-                    @endif
-                    <img class="qr" src="{{ $qrCode }}" alt="QR code do Pix{{ $isSimulated ? ' simulado' : '' }}" width="240" height="240">
-                    <div class="field">
-                        <label for="pix-code">Pix copia e cola</label>
-                        <textarea id="pix-code" rows="4" readonly>{{ $pixCode }}</textarea>
-                    </div>
-                    <button class="button" type="button" data-copy="pix-code" wire:ignore>Copiar código</button>
-                    @if ($isSimulated)
-                        <a href="{{ $simulatorUrl }}" target="_blank" rel="noopener">Abrir o simulador de pagamento</a>
-                    @endif
+    @if (is_null($charge))
+        @if (is_null($lastPaid))
+            <x-ui.empty title="Nada a pagar">
+                <p>Você não tem cobrança em aberto.</p>
+                @forelse ($beingPrepared as $lease)
+                    <p>{{ $lease['landlord'] }} está preparando o contrato de {{ $lease['property'] }}. Ele aparece aqui para você ler antes de assinar.</p>
+                @empty
+                    <p class="soft">A cobrança aparece aqui quando o contrato estiver assinado pelas duas partes.</p>
+                @endforelse
+            </x-ui.empty>
+        @else
+            <section class="due due-settled">
+                <div class="fob">
+                    <h2>Nada a pagar</h2>
+                    <p class="amount">{{ $lastPaid['total'] }}</p>
+                    <p class="stamp stamp-big">Pago</p>
+                    <p>{{ $lastPaid['competence'] }}, pago em {{ $lastPaid['paid_on'] }}</p>
                 </div>
-            @elseif ($isReserved)
-                <p role="status" wire:poll.3s="openPayment">Gerando o Pix…</p>
-            @else
-                <button class="button" type="button" wire:click="openPayment" wire:loading.attr="disabled" wire:cloak>Gerar o Pix</button>
-            @endif
+                <div class="due-pay">
+                    <p>Você não tem cobrança em aberto. A próxima aparece aqui no começo do mês.</p>
+                    <a class="button button-plain" href="{{ route('tenant.receipts') }}"><x-icon.receipt /> Ver o recibo</a>
+                    <x-ui.timeline :years="$lastPaid['years']" />
+                </div>
+            </section>
+        @endif
+    @else
+        <section class="due" @if (is_null($charge['payment']['pixCode'])) wire:init="openPayment" @endif>
+            <div @class(['fob', 'fob-overdue' => $charge['isOverdue']])>
+                <h2>{{ $charge['property'] }}</h2>
+                <p class="amount" data-testid="total">{{ $charge['bill']['total'] }}</p>
+                <p class="fob-due">{{ $charge['isOverdue'] ? 'Venceu' : 'Vence' }} em <strong data-testid="due-on">{{ $charge['due_on'] }}</strong>, {{ $charge['distance'] }}</p>
+                <p>Aluguel de <span data-testid="competence">{{ $charge['competence'] }}</span></p>
+            </div>
+
+            <div class="due-pay">
+                <x-billing.pay :payment="$charge['payment']" />
+
+                <section>
+                    <h3>O que está nesta cobrança</h3>
+                    <x-billing.bill :bill="$charge['bill']" />
+                </section>
+            </div>
         </section>
     @endif
-
-    <section class="paper">
-        <h2>Contratos</h2>
-        @if (empty($leases))
-            <p>Nenhum contrato ainda. Ele aparece aqui quando o locador enviar.</p>
-        @else
-            <ul class="grid gap-2">
-                @foreach ($leases as $lease)
-                    <li wire:key="lease-{{ $lease['id'] }}">
-                        <a href="{{ route('tenant.leases.show', $lease['id']) }}">{{ $lease['needsSignature'] ? 'Ler e assinar: ' : '' }}{{ $lease['property'] }}</a>
-                        <span class="soft">{{ $lease['status'] }}</span>
-                    </li>
-                @endforeach
-            </ul>
-        @endif
-    </section>
 </div>

@@ -1,11 +1,7 @@
 @if ($paginator->hasPages())
-    <nav class="flex flex-wrap items-center gap-3" aria-label="Páginas">
-        @if (! $paginator->onFirstPage())
-            <button class="button button-plain" type="button" wire:click="previousPage">Anterior</button>
-        @endif
+    <nav class="pages" aria-label="Páginas">
+        <button class="button button-plain" type="button" wire:click="previousPage" @disabled($paginator->onFirstPage())>Anterior</button>
         <span>Página {{ $paginator->currentPage() }} de {{ $paginator->lastPage() }}</span>
-        @if ($paginator->hasMorePages())
-            <button class="button button-plain" type="button" wire:click="nextPage">Próxima</button>
-        @endif
+        <button class="button button-plain" type="button" wire:click="nextPage" @disabled(! $paginator->hasMorePages())>Próxima</button>
     </nav>
 @endif

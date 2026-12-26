@@ -17,7 +17,7 @@
         "version": {
             "number": 1,
             "status": "signed",
-            "content_sha256": "a5e4574862128e51a6366e1a1af14193b8081212473d92f167e81ce94611e4f4",
+            "content_sha256": "72736074b523a84f695c183f287c9d275a5ad8546bc0d117018ac5c0936b97f5",
             "parties": [
                 {
                     "role": "landlord",
@@ -34,7 +34,7 @@
                     "title": "Imóvel e uso"
                 },
                 {
-                    "text": "O aluguel começa em 01/01/2027 e termina em 30/06/2029. Durante o prazo, o locador não pode retomar o imóvel (Lei 8.245/1991, art. 4º).",
+                    "text": "O aluguel começa em 01/01/2027 e termina em 30/06/2029. Durante o prazo, o locador não pode retomar o imóvel (Lei 8.245/1991, art. 4º). Se o locatário ficar no imóvel por mais de 30 dias depois do fim, sem oposição do locador, o contrato segue por prazo indeterminado (art. 46, § 1º).",
                     "title": "Prazo"
                 },
                 {
@@ -46,8 +46,24 @@
                     "title": "Vencimento"
                 },
                 {
-                    "text": "A garantia deste contrato é: Caução em dinheiro. É a única (Lei 8.245/1991, art. 37, parágrafo único).",
+                    "text": "O aluguel não tem reajuste por índice. Ele só muda por acordo entre as partes, em aditivo assinado (Lei 8.245/1991, art. 18).",
+                    "title": "Reajuste"
+                },
+                {
+                    "text": "Caução em dinheiro de R$ 3.700,00, depositada em caderneta de poupança. O rendimento dela é do locatário (Lei 8.245/1991, art. 38, § 2º). É a única garantia deste contrato (Lei 8.245/1991, art. 37, parágrafo único).",
                     "title": "Garantia"
+                },
+                {
+                    "text": "Durante o prazo, o locatário pode devolver o imóvel sem multa. Em prazo indeterminado, basta avisar por escrito 30 dias antes; sem o aviso, o locador pode cobrar um mês de aluguel e encargos (art. 6º).",
+                    "title": "Saída do locatário"
+                },
+                {
+                    "text": "O locatário paga o consumo de luz, gás, água e esgoto e as despesas ordinárias de condomínio (Lei 8.245/1991, art. 23, VIII e XII). As despesas extraordinárias de condomínio são do locador (art. 22, X).",
+                    "title": "Despesas"
+                },
+                {
+                    "text": "O locatário repara os danos que ele ou quem ele receber causar e devolve o imóvel no estado em que o recebeu, salvo o desgaste do uso normal (Lei 8.245/1991, art. 23, III e V). O contrato termina com a entrega das chaves.",
+                    "title": "Conservação e devolução"
                 },
                 {
                     "text": "O locador entrega recibo com cada valor pago separado, sem recibo genérico (Lei 8.245/1991, art. 22, VI).",

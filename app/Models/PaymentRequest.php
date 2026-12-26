@@ -19,7 +19,20 @@ final class PaymentRequest extends Model
      */
     public function isUsable(): bool
     {
-        return $this->status === PaymentRequestStatus::Active && ! $this->expires_on->isBefore(BusinessClock::today());
+        return $this->status === PaymentRequestStatus::Active && ! $this->isPastExpiry();
+    }
+
+    public function isPastExpiry(): bool
+    {
+        return $this->expires_on->isBefore(BusinessClock::today());
+    }
+
+    /**
+     * O prazo da chamada que cria o pagamento já passou: se ela deu certo, o provedor já o mostra.
+     */
+    public function isReservationOver(): bool
+    {
+        return $this->reserved_at <= now()->subSeconds((int) config('rentclause.payment.reservation_seconds'));
     }
 
     /**
@@ -39,6 +52,7 @@ final class PaymentRequest extends Model
             'status' => PaymentRequestStatus::class,
             'expires_on' => 'immutable_date',
             'reserved_at' => 'immutable_datetime',
+            'cancel_pending_since' => 'immutable_datetime',
         ];
     }
 }

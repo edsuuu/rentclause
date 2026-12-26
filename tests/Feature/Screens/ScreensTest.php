@@ -25,7 +25,7 @@ beforeEach(function (): void {
 
 test('criar conta valida o CPF e manda o link de confirmação', function (): void {
     Notification::fake();
-    $data = ['name' => 'Pessoa Nova', 'cpf' => '000.000.007-20', 'email' => 'Nova@Example.com', 'password' => 'senha de teste', 'password_confirmation' => 'senha de teste'];
+    $data = ['name' => 'Pessoa Nova', 'cpf' => '000.000.007-20', 'email' => 'Nova@Example.com', 'password' => 'senha de teste', 'password_confirmation' => 'senha de teste', 'privacy' => '1'];
 
     $this->post(route('register.store'), $data)->assertSessionHasErrors('cpf');
     $this->post(route('register.store'), [...$data, 'cpf' => Rental::cpf(777)])->assertRedirect();
@@ -49,18 +49,20 @@ test('o locador cria, corrige e envia o contrato pela tela', function (): void {
         ->set('billingMode', 'prepaid')
         ->set('guaranteeType', 'deposit')
         ->call('save')
-        ->assertHasErrors('billingMode')
+        ->assertHasErrors('deposit')
+        ->set('deposit', '3.700,00')
+        ->call('save')
+        ->assertHasErrors('lease')
         ->assertSee('art. 42');
-    $form->set('billingMode', 'postpaid')->call('save')->assertHasNoErrors();
-
-    $lease = Lease::query()->sole();
-    $form->assertRedirect(route('landlord.leases.show', $lease));
+    $form->set('billingMode', 'postpaid')->call('save')->assertHasNoErrors()->assertRedirect(route('landlord.leases.index'));
+    $lease = Rental::acceptInvitation($tenant);
 
     Livewire::actingAs($landlord)->test(Landlord\Leases\Form::class, ['lease' => $lease])
         ->assertSet('rent', '1.850,00')
         ->set('rent', '1.900,50')
         ->call('save')
-        ->assertHasNoErrors();
+        ->assertHasNoErrors()
+        ->assertRedirect(route('landlord.leases.show', $lease));
 
     Livewire::actingAs($landlord)->test(Leases\Show::class, ['lease' => $lease])
         ->assertSee('1.900,50')
@@ -72,7 +74,7 @@ test('o locador cria, corrige e envia o contrato pela tela', function (): void {
     Livewire::actingAs($landlord)->test(Leases\Show::class, ['lease' => $lease])->call('send')->assertNotFound();
 });
 
-test('o formulário recusa imóvel de outro, e-mail sem conta e valor errado', function (): void {
+test('o formulário recusa imóvel de outro e valor errado', function (): void {
     $landlord = Rental::user();
     $otherProperty = Rental::property(Rental::user());
 
@@ -82,13 +84,6 @@ test('o formulário recusa imóvel de outro, e-mail sem conta e valor errado', f
         ->set('rent', '-5')
         ->call('save')
         ->assertHasErrors(['propertyId', 'rent']);
-
-    Livewire::actingAs($landlord)->test(Landlord\Leases\Form::class)
-        ->set('propertyId', (string) Rental::property($landlord)->id)
-        ->set('tenantEmail', Rental::user(isVerified: false)->email)
-        ->set('rent', '1.000,00')
-        ->call('save')
-        ->assertHasErrors('tenantEmail');
     expect(Lease::query()->count())->toBe(0);
 });
 
@@ -160,7 +155,7 @@ test('provedor fora do ar vira aviso com nova tentativa, não tela quebrada', fu
         ->assertHasErrors('payment')
         ->assertSee('Gerando o Pix');
 
-    $this->travel(31)->seconds();
+    $this->travel(61)->seconds();
     $dashboard->call('openPayment')->assertHasNoErrors()->assertSee('Pix copia e cola');
 });
 
@@ -176,12 +171,12 @@ test('o recibo em PDF abre nas duas áreas', function (): void {
 
 test('o texto do recibo diz o que foi pago, item por item, e que é simulado', function (): void {
     $lease = Rental::active(['condo_fee_cents' => 40_000]);
-    Rental::pay($lease->charges()->sole());
+    $receipt = Rental::pay($lease->charges()->sole());
     $html = '';
     view()->composer('pdf.receipt', function (View $view) use (&$html): void {
         $html = json_encode($view->getData(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
     });
-    $this->actingAs($lease->tenant()->sole())->get(route('receipts.pdf', 1))->assertOk();
+    $this->actingAs($lease->tenant()->sole())->get(route('receipts.pdf', $receipt))->assertOk();
 
     expect($html)->toContain('Aluguel de janeiro de 2027')->toContain('Condomínio')->toContain('2.250,00')->toContain('"isSimulated":true');
 });

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Documents;
 
 use App\Domain\Cpf;
+use App\Domain\LeaseVersionKind;
 use App\Models\LeaseVersion;
 use App\Models\Signature;
 use App\Support\BusinessClock;
@@ -20,10 +21,19 @@ final class ContractPdf
     public function render(LeaseVersion $version): string
     {
         return $this->renderer->render(view('pdf.contract', [
+            'view' => self::view($version),
             'version' => $version,
             'contract' => $version->contract(),
             'signatures' => $this->trail($version),
         ]));
+    }
+
+    /**
+     * O mesmo modelo na tela e no PDF.
+     */
+    public static function view(LeaseVersion $version): string
+    {
+        return $version->kind === LeaseVersionKind::Addendum ? 'contracts.addendum' : 'contracts.template';
     }
 
     /**

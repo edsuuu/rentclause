@@ -6,6 +6,7 @@ namespace App\Http\Resources;
 
 use App\Models\Lease;
 use App\Models\Signature;
+use App\Support\BusinessClock;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use JsonException;
@@ -35,7 +36,7 @@ final class LeaseResource extends JsonResource
             'due_day' => $this->due_day,
             'billing_mode' => $this->billing_mode->value,
             'guarantee_type' => $this->guarantee_type->value,
-            'rent_cents' => $contract['rent_cents'] ?? null,
+            'rent_cents' => $this->termOn(BusinessClock::today())->rent_cents ?? $contract['rent_cents'] ?? null,
             'version' => is_null($version) ? null : [
                 'number' => $version->number,
                 'status' => $version->status->value,

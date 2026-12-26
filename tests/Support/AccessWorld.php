@@ -4,15 +4,25 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Domain\InspectionKind;
+use App\Domain\ManagerPermission;
 use App\Gateways\FakeGateway;
 use App\Models\Charge;
 use App\Models\Document;
+use App\Models\InspectionPhoto;
+use App\Models\Invitation;
 use App\Models\Lease;
 use App\Models\LeaseVersion;
+use App\Models\MaintenanceMessage;
 use App\Models\PaymentRequest;
+use App\Models\Property;
+use App\Models\PropertyPhoto;
 use App\Models\Receipt;
 use App\Models\User;
 use App\Services\Billing\StartPayment;
+use App\Services\Inspections\ManageInspection;
+use App\Services\Maintenance\ManageMaintenance;
+use App\Services\Managers\ManageManagers;
 use App\Support\BusinessClock;
 use Closure;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -81,6 +91,54 @@ final class AccessWorld
     public function paymentRequest(): PaymentRequest
     {
         return $this->once('paymentRequest', fn (): PaymentRequest => app(StartPayment::class)->start($this->charge()));
+    }
+
+    public function property(): Property
+    {
+        return $this->once('property', fn (): Property => Rental::property($this->person('landlord')));
+    }
+
+    public function photo(): PropertyPhoto
+    {
+        return $this->once('photo', fn (): PropertyPhoto => Rental::photo($this->property()));
+    }
+
+    /**
+     * Convite do locador para a pessoa "invited" da matriz.
+     */
+    public function invitation(): Invitation
+    {
+        return $this->once('invitation', fn (): Invitation => Rental::invitation($this->person('landlord'), $this->person('invited')->email));
+    }
+
+    public function inspectionPhoto(): InspectionPhoto
+    {
+        return $this->once('inspectionPhoto', function (): InspectionPhoto {
+            $room = app(ManageInspection::class)->addRoom(app(ManageInspection::class)->start($this->lease(), InspectionKind::Entry, $this->person('landlord')), 'Sala');
+
+            return app(ManageInspection::class)->addPhoto($room, Rental::photoContents(), $this->person('landlord'));
+        });
+    }
+
+    public function maintenanceMessage(): MaintenanceMessage
+    {
+        return $this->once('maintenanceMessage', fn (): MaintenanceMessage => app(ManageMaintenance::class)
+            ->open($this->lease(), $this->person('tenant'), 'Torneira pingando', 'Pinga dia e noite.', Rental::photoContents())
+            ->messages()->sole());
+    }
+
+    /**
+     * Quem recebeu do locador só esta permissão, ou todas e depois perdeu.
+     */
+    public function manager(?ManagerPermission $permission): User
+    {
+        $manager = Rental::user('Administrador de Teste');
+        $management = Rental::manage($this->person('landlord'), $manager, is_null($permission) ? ManagerPermission::cases() : [$permission]);
+        if (is_null($permission)) {
+            app(ManageManagers::class)->revoke($management, $this->person('landlord'));
+        }
+
+        return $manager;
     }
 
     public function device(): PersonalAccessToken

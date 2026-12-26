@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Processos de verdade contra SQLite em arquivo ou PostgreSQL. Sem RefreshDatabase nem :memory:. -->
+<!-- Processos de verdade contra SQLite em arquivo. Sem RefreshDatabase nem :memory:. -->
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"

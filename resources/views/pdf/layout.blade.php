@@ -10,7 +10,10 @@
         h2 { font-size: 13pt; margin: 6mm 0 3mm; }
         table { width: 100%; border-collapse: collapse; }
         th, td { padding: 2mm 0; border-bottom: 0.3mm solid #d9cba8; text-align: left; vertical-align: top; }
-        .right { text-align: right; }
+        .right { text-align: right; white-space: nowrap; }
+        th { font-weight: normal; }
+        thead th, tfoot th, tfoot td { font-weight: bold; }
+        caption { text-align: left; font-weight: bold; padding: 4mm 0 2mm; }
         .notice, .simulated { border: 0.4mm dashed #7a5f1e; padding: 3mm; }
         .clauses { list-style: none; margin: 0; padding: 0; }
         .clauses li { margin-bottom: 3mm; }

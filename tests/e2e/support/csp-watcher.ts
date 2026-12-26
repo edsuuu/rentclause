@@ -3,6 +3,8 @@ import type { BrowserContext } from '@playwright/test';
 export class CspWatcher {
     private readonly found: string[] = [];
 
+    constructor(private readonly expectedStatus?: number) {}
+
     async watch(context: BrowserContext): Promise<void> {
         await context.exposeBinding('reportCspViolation', (_source, violation: string) => {
             this.found.push(violation);
@@ -14,6 +16,10 @@ export class CspWatcher {
             });
         });
         context.on('console', (message) => {
+            const isExpectedStatus = this.expectedStatus !== undefined && message.text().includes(`status of ${this.expectedStatus}`);
+            if (isExpectedStatus) {
+                return;
+            }
             if (message.type() === 'error' || /Content[ -]Security[ -]Policy|\bCSP\b/.test(message.text())) {
                 this.found.push(`console: ${message.text()}`);
             }

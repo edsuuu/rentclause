@@ -1,0 +1,15 @@
+[
+    { "name": "cobrancas-situacoes", "account": "recebe@example.com", "path": "/locador/cobrancas" },
+    { "name": "cobrancas-muitas", "account": "muitos@example.com", "path": "/locador/cobrancas" },
+    { "name": "cobrancas-vazio", "account": "vazia@example.com", "path": "/locador/cobrancas" },
+    { "name": "cobranca-em-parte", "account": "recebe@example.com", "path": "/locador/cobrancas?situacao=atraso", "open": "novembro de 2026" },
+    { "name": "cobranca-paga-a-mais", "account": "recebe@example.com", "path": "/locador/cobrancas?situacao=pagas", "open": "outubro de 2026" },
+    { "name": "cobranca-cancelada", "account": "recebe@example.com", "path": "/locador/cobrancas?situacao=canceladas", "open": "dezembro de 2026" },
+    { "name": "cobranca-do-financeiro", "account": "financeiro@example.com", "path": "/locador/cobrancas?situacao=atraso", "open": "2026" },
+    { "name": "recebimento", "account": "recebe@example.com", "path": "/locador/recebimento" },
+    { "name": "historico", "account": "emparte@example.com", "path": "/locatario/cobrancas" },
+    { "name": "historico-vazio", "account": "vazia@example.com", "path": "/locatario/cobrancas" },
+    { "name": "pagar-em-parte", "account": "emparte@example.com", "path": "/locatario/cobrancas", "open": "novembro de 2026" },
+    { "name": "paga", "account": "emparte@example.com", "path": "/locatario/cobrancas", "open": "outubro de 2026" },
+    { "name": "cancelada", "account": "emparte@example.com", "path": "/locatario/cobrancas", "open": "dezembro de 2026" }
+]

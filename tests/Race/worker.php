@@ -2,13 +2,24 @@
 
 declare(strict_types=1);
 
+use App\Domain\EndReason;
+use App\Exceptions\LeaseException;
+use App\Exceptions\PaymentException;
 use App\Gateways\FakeGateway;
 use App\Models\Charge;
 use App\Models\Lease;
 use App\Models\LeaseVersion;
+use App\Models\Payment;
 use App\Models\User;
 use App\Services\Billing\GenerateCharges;
+use App\Services\Billing\PaymentSync;
+use App\Services\Billing\RecordManualPayment;
+use App\Services\Billing\RefundPayment;
 use App\Services\Billing\StartPayment;
+use App\Services\Leases\EndLease;
+use App\Services\Leases\LockVersion;
+use App\Services\Notices\SendNotices;
+use App\Support\BusinessClock;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Support\Facades\DB;
@@ -47,9 +58,75 @@ $sign = function () use ($arguments, $number): string {
     return $user->name.':'.Rental::sign(LeaseVersion::query()->findOrFail($arguments['version']), $user)->id;
 };
 
+// Cada processo paga a cobrança de um contrato, todos do mesmo locador.
+$pay = function () use ($arguments, $number): string {
+    app(PaymentSync::class)->syncProviderPayment($arguments['payments'][$number - 1]);
+
+    return 'ok';
+};
+
+$refund = function () use ($arguments): string {
+    try {
+        $payment = Payment::query()->findOrFail($arguments['payment']);
+        app(RefundPayment::class)->refund($payment, $arguments['cents'], 'Corrida', User::query()->findOrFail($arguments['author']));
+
+        return 'devolveu';
+    } catch (PaymentException) {
+        return 'recusou';
+    }
+};
+
+$manual = function () use ($arguments): string {
+    try {
+        $author = User::query()->findOrFail($arguments['author']);
+        app(RecordManualPayment::class)->record(Charge::query()->findOrFail($arguments['charge']), $arguments['cents'], BusinessClock::today(), 'Corrida', $author);
+
+        return 'baixou';
+    } catch (PaymentException) {
+        return 'recusou';
+    }
+};
+
+// Cada processo envia o rascunho de um contrato, todos do mesmo imóvel e do mesmo período.
+$send = function () use ($arguments, $number): string {
+    try {
+        app(LockVersion::class)->lock(LeaseVersion::query()->findOrFail($arguments['versions'][$number - 1]));
+
+        return 'enviou';
+    } catch (LeaseException) {
+        return 'recusou';
+    }
+};
+
+// Metade encerra o contrato, metade gera a cobrança dele.
+$end = function () use ($arguments, $number, $generate): string {
+    if ($number % 2 === 0) {
+        $generate();
+
+        return 'gerou';
+    }
+
+    try {
+        $lease = Lease::query()->findOrFail($arguments['lease']);
+        app(EndLease::class)->end($lease, EndReason::MutualAgreement, BusinessClock::today()->startOfMonth()->subDay(), $lease->landlord()->firstOrFail());
+
+        return 'encerrou';
+    } catch (LeaseException) {
+        return 'recusou';
+    }
+};
+
+$notices = fn (): string => 'enviou:'.app(SendNotices::class)->run()['sent'];
+
 echo match ($argv[1]) {
+    'pay' => $pay(),
+    'refund' => $refund(),
+    'manual' => $manual(),
+    'notices' => $notices(),
     'generate' => $generate(),
     'start' => $start(),
     'webhook' => $deliver(),
     'sign' => $sign(),
+    'send' => $send(),
+    'end' => $end(),
 };

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'none'">
+    <title>rentclause: o aluguel do contrato ao recibo</title>
+    <meta name="description" content="Sistema de código aberto para o aluguel residencial entre locador e locatário: contrato, assinatura eletrônica, cobrança, recibo, reajuste e acerto final.">
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+    <header class="top">
+        <p class="brand">rentclause</p>
+        <nav aria-label="Nesta página">
+            <a href="#caminho">O caminho</a>
+            <a href="#limites">O que falta</a>
+            <a href="#instalar">Instalar</a>
+        </nav>
+    </header>
+
+    <main id="conteudo" tabindex="-1">
+        <section class="opening">
+            <div class="opening-text">
+                <h1>O aluguel inteiro, do contrato ao recibo.</h1>
+                <p>Quem aluga e quem mora assinam o mesmo texto, veem a mesma conta e guardam o mesmo recibo. O código é aberto e roda no seu computador.</p>
+                <p class="simulated"><span>O pagamento é simulado: nada é cobrado de verdade. A assinatura é eletrônica simples, e o modelo de contrato precisa da revisão de um advogado.</span></p>
+                <p><a class="button" href="#instalar">Instalar e testar</a></p>
+            </div>
+
+            <article class="sheet" aria-labelledby="exemplo">
+                <p class="soft">Contrato de locação residencial, exemplo com dados fictícios</p>
+                <h2 id="exemplo">Sobrado da Rua dos Ipês</h2>
+                <dl class="facts">
+                    <div><dt>Prazo</dt><dd>01/01/2027 a 30/06/2029</dd></div>
+                    <div><dt>Aluguel</dt><dd>R$ 2.450,00</dd></div>
+                    <div><dt>Vence</dt><dd>Dia 10 do mês seguinte</dd></div>
+                </dl>
+                <ul class="signatures">
+                    <li><span class="hand">Helena Prado</span> Locadora</li>
+                    <li><span class="hand">Clara Nunes Teles</span> Locatária</li>
+                </ul>
+                <h3>2027</h3>
+                <ol class="rack">
+                    <li><span class="tag paid"><b>jan</b> <span class="stamp">Pago</span></span></li>
+                    <li><span class="tag paid"><b>fev</b> <span class="stamp">Pago</span></span></li>
+                    <li><span class="tag paid"><b>mar</b> <span class="stamp">Pago</span></span></li>
+                    <li><span class="tag paid"><b>abr</b> <span class="stamp">Pago</span></span></li>
+                    <li><span class="tag paid"><b>mai</b> <span class="stamp">Pago</span></span></li>
+                    <li><span class="tag open"><b>jun</b> <span>vence 10/07</span></span></li>
+                    <li><span class="tag"><b>jul</b></span></li>
+                    <li><span class="tag"><b>ago</b></span></li>
+                    <li><span class="tag"><b>set</b></span></li>
+                    <li><span class="tag"><b>out</b></span></li>
+                    <li><span class="tag"><b>nov</b></span></li>
+                    <li><span class="tag"><b>dez</b></span></li>
+                </ol>
+            </article>
+        </section>
+
+        <section id="caminho" class="path">
+            <div class="film">
+                <h2>O caminho de um aluguel</h2>
+                <p>O locador no computador e o locatário no celular, ao mesmo tempo: convite, contrato, duas assinaturas, pagamento simulado e recibo. Foi gravado durante um teste do sistema, com dados fictícios e sem som.</p>
+                <video controls muted playsinline preload="none" width="1766" height="800" poster="media/video.webp" src="media/thread.mp4" aria-label="O locador e o locatário, lado a lado, do convite ao recibo"></video>
+            </div>
+
+            <article class="step">
+                <div>
+                    <h3>Contrato e convite</h3>
+                    <p>O locador escolhe o imóvel, escreve o e-mail de quem vai morar e preenche os valores. O link do convite chega só ao convidado: nem o locador consegue vê-lo. O nome e o CPF de quem foi convidado só entram no contrato depois do aceite.</p>
+                    <p>Limites da lei são conferidos antes de salvar, como a caução de até três aluguéis e uma garantia só por contrato.</p>
+                </div>
+                <img src="media/contratos.webp" width="1440" height="1080" alt="Lista de contratos do locador, com três convites e seis contratos em situações diferentes.">
+            </article>
+
+            <article class="step">
+                <div>
+                    <h3>Assinatura</h3>
+                    <p>O texto é travado com um código SHA-256 quando vai para assinatura. Cada pessoa lê, repete a própria senha e assina. Mudou uma vírgula, nasce outra versão e todos assinam de novo.</p>
+                </div>
+                <img src="media/assinar.webp" width="768" height="1000" alt="Contrato aberto para o locatário ler e assinar, no tema escuro.">
+            </article>
+
+            <article class="step phones">
+                <div>
+                    <h3>Cobrança e recibo</h3>
+                    <p>A cobrança de cada mês nasce sozinha. No celular, a primeira coisa na tela é quanto pagar e até quando. Se atrasar, multa e juros aparecem separados, como estão no contrato.</p>
+                    <p>O pagamento carimba o mês no painel do locador na hora, e o recibo em PDF fica guardado para os dois.</p>
+                </div>
+                <img src="media/aluguel.webp" width="375" height="812" alt="Tela do locatário no celular: aluguel de R$ 2.957,50 que vence hoje, com o botão de copiar o código Pix e o aviso de pagamento simulado.">
+                <img src="media/atraso.webp" width="375" height="812" alt="Tela do locatário no celular com uma cobrança em atraso, no tema escuro.">
+            </article>
+
+            <article class="step">
+                <div>
+                    <h3>Todos os contratos num painel</h3>
+                    <p>O que vence no mês, o que já entrou e o que está em atraso, com a linha do tempo de cada contrato. O locador pode dar acesso a uma administradora e escolher o que ela faz.</p>
+                </div>
+                <img src="media/painel.webp" width="1920" height="1200" alt="Painel do locador no tema escuro, com os totais do mês, a folha do contrato e a linha do tempo.">
+            </article>
+
+            <article class="step">
+                <div>
+                    <h3>Saída</h3>
+                    <p>O locatário vê quanto custa sair em cada dia antes de avisar. A multa cai na proporção do tempo cumprido, como manda o artigo 4º da Lei 8.245/1991.</p>
+                    <p>No fim, o acerto soma o que está em aberto e os reparos, desconta a caução e espera o aceite do locatário.</p>
+                </div>
+                <img src="media/saida.webp" width="1440" height="760" alt="Pedido de saída: sair em 09/02/2027 custa R$ 3.045,16, com a conta explicada ao lado.">
+            </article>
+        </section>
+
+        <section id="limites" class="limits">
+            <h2>O que falta antes de usar com um contrato de verdade</h2>
+            <dl>
+                <div><dt>Pagamento</dt><dd>Só existe no simulador que vem junto. A integração com o Asaas foi testada com respostas montadas a partir da documentação, nunca com uma conta de verdade.</dd></div>
+                <div><dt>Assinatura</dt><dd>É eletrônica simples, sem certificado ICP-Brasil. Vale entre quem a aceita como prova, e a outra parte pode contestar.</dd></div>
+                <div><dt>Contrato</dt><dd>O modelo segue a Lei do Inquilinato, mas nenhum advogado o revisou.</dd></div>
+            </dl>
+        </section>
+
+        <section id="instalar" class="install">
+            <div>
+                <h2>Instalar</h2>
+                <p>Com PHP 8.4, Composer e Node 24. O banco é um arquivo SQLite, criado na instalação com contratos de exemplo.</p>
+                <p>Depois abra <code>http://127.0.0.1:4760</code>. O README tem as contas de exemplo e o passo a passo.</p>
+            </div>
+            <pre tabindex="0" aria-label="Comandos para instalar"><code>git clone https://github.com/edsuuu/rentclause.git
+cd rentclause
+composer setup
+composer serve</code></pre>
+        </section>
+    </main>
+
+    <footer>
+        <p>Código aberto, licença MIT.</p>
+        <p><a href="https://github.com/edsuuu/rentclause">Ver o código no GitHub</a></p>
+    </footer>
+</body>
+</html>

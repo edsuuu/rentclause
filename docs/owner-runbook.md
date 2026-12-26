@@ -1,0 +1,78 @@
+# O que só o dono faz
+
+Cada item depende da sua conta ou da sua decisão.
+
+## 1. Refazer o vídeo da página, quando a tela mudar
+
+O job do Chromium grava os dois navegadores fazendo o critério principal. Baixe e junte lado a lado:
+
+```sh
+gh run download <número> -R edsuuu/rentclause -n test-results-chromium -D test-results
+cd test-results/recording
+ffmpeg -i landlord.webm -i tenant.webm \
+  -filter_complex "[0]scale=-2:800,setsar=1,pad=iw+16:ih:0:0:0xb08d3c[a];[1]scale=-2:800,setsar=1[b];[a][b]hstack,fps=25,format=yuv420p" \
+  -an -c:v libx264 -crf 25 -preset slow -movflags +faststart ../../site/media/thread.mp4
+```
+
+Assista inteiro antes de publicar. Se um vídeo estiver adiantado, corte o começo dele com `-ss 1` antes do `-i`.
+
+## 2. Juntar na `main`
+
+O repositório é público por decisão do dono, de 26/12/2026. O histórico foi conferido: sem chave, sem e-mail pessoal e sem caminho do seu computador. Falta:
+
+1. Repita a conferência depois de cada leva de commits:
+
+   ```sh
+   git log --all -p | grep -cE '/(Users|home)/[a-z]'
+   git log --all --format='%an <%ae>' | sort -u
+   ```
+
+2. Em **Settings, Pages, Source**, escolha **GitHub Actions**. Faça isto antes de juntar: a junção já tenta publicar a página, e sem o Pages ligado o fluxo `pages` falha.
+3. Junte `work/web` na `main`, que é o que as pessoas vão ver e clonar. O fluxo `web` roda as provas na `main` e em cada pull request, e não mais em `work/web`.
+4. Ligue **Settings, Advanced Security, Private vulnerability reporting**. `SECURITY.md` conta com isso.
+
+## 3. Publicar a página
+
+`.github/workflows/pages.yml` publica `site/` sozinho quando a pasta, ou o próprio arquivo, muda na `main`. Ele nunca rodou. Para publicar sem mudar nada, com o arquivo já na `main`:
+
+```sh
+gh workflow run pages.yml -R edsuuu/rentclause
+```
+
+## 4. Testar o Asaas de verdade
+
+A integração nunca falou com o Asaas. Comece pelo ambiente de testes dele, que não movimenta dinheiro.
+
+1. Crie uma conta em <https://sandbox.asaas.com> e gere a chave da API.
+2. No `.env`: `PAYMENT_PROVIDER=asaas`, `ASAAS_URL=https://api-sandbox.asaas.com/v3` e `ASAAS_USER_AGENT=rentclause`.
+3. No sistema, como locador, em **Cobranças, Conta de recebimento**, cole a chave. Ela fica cifrada no banco. Não a escreva no `.env`, numa issue nem num commit.
+4. O aviso de pagamento precisa de um endereço que o Asaas alcance. No seu computador ele não chega: use `php artisan payments:reconcile`.
+5. Confira estes casos, e anote o resultado em [validacao.md](validacao.md): Pix pago, boleto pago, duas aberturas da mesma cobrança, parte do valor, baixa manual com o Pix ainda aberto, e devolução.
+
+## 5. Pôr num servidor
+
+| Ajuste | Por quê |
+|---|---|
+| `APP_ENV=production` e `APP_DEBUG=false` | Desliga o relógio de teste e a página de erro com detalhes |
+| `APP_URL` com o endereço de verdade, em `https` | Pedido com outro endereço é recusado, e os links dos e-mails saem dele |
+| `TRUSTED_PROXIES` com o IP do proxy, se houver um | Sem isso, a assinatura grava o IP do proxy, e o limite de tentativas vale para todo mundo junto |
+| `PAYMENT_PROVIDER=asaas` | Com `fake`, qualquer locatário dá o aluguel como pago |
+| PostgreSQL 18 ou MySQL 8.4 | O SQLite é para o seu computador |
+| `MAIL_MAILER=smtp` e os dados do seu servidor de e-mail | Com `log`, convite e aviso não saem |
+| Servidor web apontando para `public/` | `composer serve` é só para desenvolver |
+
+Instale com `composer install --no-dev`, `npm ci`, `npm run build`, `php artisan key:generate` e `php artisan migrate --force`. **Não rode `composer setup` nem `db:seed`**: eles criam contas com senha pública.
+
+O agendador precisa de uma linha no cron:
+
+```cron
+* * * * * cd /caminho/do/rentclause && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Faça cópia do banco, da pasta de documentos (`DOCUMENTS_PATH`) e da `APP_KEY`. Sem a `APP_KEY`, a chave do Asaas de cada locador não abre mais. De tempos em tempos, volte a cópia em outro lugar e rode `php artisan contracts:verify`.
+
+## 6. Mostrar a um advogado
+
+- O modelo de contrato, em `resources/views/contracts/`.
+- O aviso de privacidade, em `/privacidade`, e o prazo de guarda de cinco anos.
+- A cláusula que faz as partes aceitarem a assinatura eletrônica simples.

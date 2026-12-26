@@ -20,6 +20,12 @@ return [
         'login' => '/entrar',
         'logout' => '/sair',
         'register' => '/criar-conta',
+        'password' => [
+            'request' => '/recuperar-senha',
+            'email' => '/recuperar-senha',
+            'reset' => '/nova-senha/{token}',
+            'update' => '/nova-senha',
+        ],
         'verification' => [
             'notice' => '/confirmar-email',
             'verify' => '/confirmar-email/{id}/{hash}',
@@ -28,6 +34,7 @@ return [
     ],
     'features' => [
         Features::registration(),
+        Features::resetPasswords(),
         Features::emailVerification(),
     ],
 ];

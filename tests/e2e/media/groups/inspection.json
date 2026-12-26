@@ -1,0 +1,9 @@
+[
+    { "name": "vistorias-do-locador", "account": "ambos@example.com", "path": "/locador/vistorias" },
+    { "name": "vistorias-vazio", "account": "vazia@example.com", "path": "/locador/vistorias" },
+    { "name": "entrada-para-aceitar", "account": "moradora@example.com", "path": "/locatario/vistorias", "open": "Vistoria de entrada" },
+    { "name": "entrada-do-locador", "account": "locador@example.com", "path": "/locador/vistorias", "open": "Vistoria de entrada" },
+    { "name": "entrada-travada", "account": "pagante@example.com", "path": "/locatario/vistorias", "open": "Vistoria de entrada" },
+    { "name": "saida-comparada", "account": "pagante@example.com", "path": "/locatario/vistorias", "open": "Vistoria de saída" },
+    { "name": "vistorias-do-locatario-vazio", "account": "vazia@example.com", "path": "/locatario/vistorias" }
+]

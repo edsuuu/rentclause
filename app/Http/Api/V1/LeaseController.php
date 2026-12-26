@@ -21,7 +21,7 @@ use JsonException;
 
 final class LeaseController
 {
-    private const array RELATIONS = ['latestVersion.signatures'];
+    private const array RELATIONS = ['latestVersion.signatures', 'terms'];
 
     public function index(#[CurrentUser] User $user): AnonymousResourceCollection
     {
@@ -36,21 +36,23 @@ final class LeaseController
     /**
      * O PDF da última versão assinada. Antes da última assinatura ele não existe.
      */
-    public function pdf(Lease $lease, DocumentStore $documentStore, DocumentController $documents): Response
+    public function pdf(#[CurrentUser] User $user, Lease $lease, DocumentStore $documentStore, DocumentController $documents): Response
     {
         $document = Document::query()->where('lease_id', $lease->id)->where('kind', 'contract')->latest('id')->firstOrFail();
 
-        return $documents->show($document, $documentStore);
+        return $documents->show($user, $document, $documentStore);
     }
 
     /**
+     * O número diz qual texto a pessoa leu: versão enviada não muda, e a corrigida ganha outro número.
+     *
      * @throws LeaseException
      * @throws JsonException
      */
     public function sign(SignVersionRequest $request, #[CurrentUser] User $user, Lease $lease, int $number, SignVersion $signVersion): JsonResponse
     {
         $version = $lease->versions()->where('number', $number)->firstOrFail();
-        $signVersion->sign($version, $user, $request->validated('password'), (string) $request->ip(), (string) $request->userAgent());
+        $signVersion->sign($version, (string) $version->content_sha256, $user, $request->validated('password'), (string) $request->ip(), (string) $request->userAgent());
 
         return (new LeaseResource($lease->refresh()->load(self::RELATIONS)))->response()->setStatusCode(201);
     }

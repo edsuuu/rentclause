@@ -127,7 +127,7 @@ test('senha errada, terceiro e conteúdo adulterado não assinam', function (): 
     $version = Rental::sent();
     $landlord = $version->lease()->firstOrFail()->landlord()->firstOrFail();
 
-    expect(fn () => app(SignVersion::class)->sign($version, $landlord, 'errada', '203.0.113.7', ''))
+    expect(fn () => app(SignVersion::class)->sign($version, (string) $version->content_sha256, $landlord, 'errada', '203.0.113.7', ''))
         ->toThrow(LeaseException::class, 'senha')
         ->and(fn () => Rental::sign($version, Rental::user()))->toThrow(LeaseException::class);
 

@@ -21,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
         then: fn () => Route::group([], base_path('routes/webhooks.php')),
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Só o endereço de APP_URL e os subdomínios dele: com outro, o link de senha sairia no e-mail apontando para lá.
+        $middleware->trustHosts();
         $middleware->append(SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

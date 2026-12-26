@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Domain\LeaseVersionKind;
 use App\Domain\LeaseVersionStatus;
 use App\Domain\SignatoryRole;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +16,17 @@ final class LeaseVersion extends Model
 {
     /** @var array<int, string> */
     protected $guarded = [];
+
+    /**
+     * Trava a versão até o fim da transação e a devolve relida, para assinatura, cancelamento e recusa não se
+     * cruzarem.
+     */
+    public static function claim(int $versionId): self
+    {
+        self::query()->whereKey($versionId)->update(['updated_at' => now()]);
+
+        return self::query()->findOrFail($versionId);
+    }
 
     /**
      * O JSON canônico, já lido. A coluna guarda o texto exato que gerou o hash.
@@ -54,6 +66,14 @@ final class LeaseVersion extends Model
     }
 
     /**
+     * @return BelongsTo<User, $this>
+     */
+    public function closedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'closed_by_id');
+    }
+
+    /**
      * @return HasMany<Signature, $this>
      */
     public function signatures(): HasMany
@@ -75,8 +95,10 @@ final class LeaseVersion extends Model
     protected function casts(): array
     {
         return [
+            'kind' => LeaseVersionKind::class,
             'status' => LeaseVersionStatus::class,
             'locked_at' => 'immutable_datetime',
+            'closed_at' => 'immutable_datetime',
         ];
     }
 }

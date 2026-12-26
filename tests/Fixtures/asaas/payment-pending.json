@@ -1,0 +1,22 @@
+{
+    "_origem": "Montado a partir da documentação do Asaas lida em 25/12/2026. Não foi gravado de uma conta.",
+    "object": "payment",
+    "id": "pay_exemplo0001",
+    "dateCreated": "2027-02-15",
+    "customer": "cus_exemplo0001",
+    "value": 1893.16,
+    "netValue": 1891.17,
+    "originalValue": null,
+    "interestValue": null,
+    "description": "Aluguel de janeiro de 2027",
+    "billingType": "BOLETO",
+    "pixTransaction": null,
+    "status": "PENDING",
+    "dueDate": "2027-02-15",
+    "originalDueDate": "2027-02-15",
+    "paymentDate": null,
+    "clientPaymentDate": null,
+    "externalReference": "REFERENCIA",
+    "deleted": false,
+    "refunds": null
+}

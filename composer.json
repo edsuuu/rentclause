@@ -2,10 +2,12 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "edsuuu/rentclause",
     "type": "project",
-    "description": "Aluguel de imóvel residencial do contrato ao recibo, com área do locador, área do locatário e aplicativo.",
+    "description": "Aluguel de imóvel residencial do contrato ao recibo, com área do locador e área do locatário.",
     "license": "MIT",
     "require": {
         "php": "^8.4",
+        "ext-exif": "*",
+        "ext-gd": "*",
         "bacon/bacon-qr-code": "3.1.1",
         "dompdf/dompdf": "3.1.6",
         "laravel/fortify": "1.45.0",
@@ -38,10 +40,14 @@
             "@composer install",
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
             "@php -r \"file_exists('database/database.sqlite') || touch('database/database.sqlite');\"",
-            "@php -r \"exit(str_contains(file_get_contents('.env'), 'APP_KEY=base64:') ? 0 : 1);\" || @php artisan key:generate",
+            "@php -r \"exit(str_contains(file_get_contents('.env'), 'APP_KEY=base64:') ? 0 : 1);\" || php artisan key:generate",
             "@php artisan migrate --seed --force",
             "npm ci",
             "npm run build"
+        ],
+        "serve": [
+            "Composer\\Config::disableProcessTimeout",
+            "cd public && php -d upload_max_filesize=12M -d post_max_size=40M -d memory_limit=256M -S 127.0.0.1:4760 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
         ],
         "check": [
             "Composer\\Config::disableProcessTimeout",
@@ -52,10 +58,6 @@
         "race": [
             "Composer\\Config::disableProcessTimeout",
             "pest --configuration=phpunit.race.xml"
-        ],
-        "race:pg": [
-            "Composer\\Config::disableProcessTimeout",
-            "@php tools/pg/race.php"
         ]
     },
     "extra": {

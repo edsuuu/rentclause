@@ -1,5 +1,7 @@
 # API v1
 
+**Congelada e sem cliente oficial.** Ela funciona e tem teste, mas não ganha rota nova: o produto é a web. Quem usar, use sabendo que as telas novas não terão par aqui.
+
 Base: `/api/v1`. Tudo em JSON, menos os PDFs. Dinheiro vai em centavos, em campo terminado em `_cents`. Data é `AAAA-MM-DD`; instante é ISO 8601 em UTC. Os exemplos em `docs/api/examples/` são conferidos com a resposta de verdade por `tests/Feature/Api/ExamplesTest.php`.
 
 Mande `Accept: application/json` e, menos ao entrar, `Authorization: Bearer <token>`.

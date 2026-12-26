@@ -1,0 +1,25 @@
+name: Algo não funciona
+description: O sistema fez uma coisa diferente do que devia.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Use só dados fictícios. Contrato, CPF e print de verdade não podem aparecer aqui.
+  - type: textarea
+    id: steps
+    attributes:
+      label: O que você fez
+      placeholder: Entrei como locador, abri o contrato, cliquei em…
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: O que aconteceu, e o que devia acontecer
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Onde
+      placeholder: Firefox no Android, SQLite, PHP 8.4
