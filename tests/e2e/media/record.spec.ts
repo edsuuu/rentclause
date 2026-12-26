@@ -7,7 +7,7 @@ const FOLDER = 'test-results/recording';
 
 test.use({ launchOptions: { slowMo: 250 } });
 
-// O critério principal em dois navegadores, cada um com o seu vídeo. O dono junta os dois lado a lado (docs/owner-runbook.md).
+// O critério principal em dois navegadores, cada um com o seu vídeo. O ffmpeg junta os dois lado a lado (docs/owner-runbook.md).
 test('do contrato ao recibo, gravado', async ({ signIn }) => {
     test.setTimeout(240_000);
     const landlordSize = { width: 1280, height: 800 };
@@ -27,8 +27,9 @@ test('do contrato ao recibo, gravado', async ({ signIn }) => {
     await tenant.waitForTimeout(2_000);
 
     await landlord.goto('/locador');
+    await landlord.getByLabel('Contrato', { exact: true }).selectOption({ label: `${PROPERTY}, com Bruno Sales` });
+    await expect(landlord.getByRole('heading', { name: PROPERTY })).toBeVisible();
     const charge = landlord.getByTestId('charge').filter({ hasText: PROPERTY });
-    await charge.scrollIntoViewIfNeeded();
     await tenant.goto('/locatario');
     await expect(tenant.getByLabel('Pix copia e cola')).toBeVisible();
     await tenant.waitForTimeout(2_000);

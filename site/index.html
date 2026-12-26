@@ -61,7 +61,11 @@
         </section>
 
         <section id="caminho" class="path">
-            <h2>O caminho de um aluguel</h2>
+            <div class="film">
+                <h2>O caminho de um aluguel</h2>
+                <p>O locador no computador e o locatário no celular, ao mesmo tempo: contrato, duas assinaturas, pagamento simulado e recibo. Foi gravado durante um teste do sistema, com dados fictícios e sem som.</p>
+                <video controls muted playsinline preload="none" width="1766" height="800" poster="media/painel.webp" src="media/thread.mp4" aria-label="O locador e o locatário, lado a lado, do contrato ao recibo"></video>
+            </div>
 
             <article class="step">
                 <div>
@@ -120,13 +124,13 @@
         <section id="instalar" class="install">
             <div>
                 <h2>Instalar</h2>
-                <p>Com PHP 8.4, Composer e Node 22 ou mais novo. O banco é um arquivo SQLite, criado na instalação com contratos de exemplo.</p>
+                <p>Com PHP 8.4, Composer e Node 24. O banco é um arquivo SQLite, criado na instalação com contratos de exemplo.</p>
+                <p>Depois abra <code>http://127.0.0.1:4760</code>. O README tem as contas de exemplo e o passo a passo.</p>
             </div>
             <pre tabindex="0" aria-label="Comandos para instalar"><code>git clone https://github.com/edsuuu/rentclause.git
 cd rentclause
 composer setup
 composer serve</code></pre>
-            <p>Depois abra <code>http://127.0.0.1:4760</code>. O README tem as contas de exemplo e o passo a passo.</p>
         </section>
     </main>
 

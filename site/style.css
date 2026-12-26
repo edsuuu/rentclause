@@ -75,7 +75,8 @@ ul {
     list-style: none;
 }
 
-img {
+img,
+video {
     display: block;
     max-width: 100%;
     height: auto;
@@ -336,6 +337,16 @@ main:focus {
     gap: clamp(2.5rem, 6vw, 5.5rem);
     padding: clamp(2.5rem, 6vw, 5rem) var(--gutter);
     border-top: 5px solid var(--brass);
+}
+
+.film {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.film video {
+    width: 100%;
+    background: var(--cabinet);
 }
 
 .step {

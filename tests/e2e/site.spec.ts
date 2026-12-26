@@ -21,6 +21,13 @@ test('a primeira dobra mostra o contrato com os meses carimbados, com ou sem mov
     }
 });
 
+test('o vídeo dos dois navegadores existe e é servido', async ({ request }) => {
+    const response = await request.get('/media/thread.mp4');
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toBe('video/mp4');
+    expect((await response.body()).length).toBeGreaterThan(100_000);
+});
+
 test('toda foto e toda fonte vêm da própria página', async ({ visit }) => {
     const page = await visit();
     const hosts = new Set<string>();
