@@ -23,7 +23,7 @@ final class CancelCharge
 
     /**
      * Cancela a cobrança e a emissão dela. O que já foi pago precisa ser estornado antes, para o dinheiro
-     * não ficar sem dono.
+     * não ficar sem dono; em mês posterior às chaves, ele volta no acerto.
      *
      * @throws PaymentException
      */
@@ -37,7 +37,7 @@ final class CancelCharge
                 throw new PaymentException('Esta cobrança não está em aberto.');
             }
 
-            if ($charge->holdsMoney()) {
+            if ($charge->holdsMoney() && ! $charge->isAfterKeys()) {
                 throw new PaymentException('Esta cobrança já recebeu pagamento. Estorne antes de cancelar.');
             }
 

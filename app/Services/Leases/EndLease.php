@@ -21,7 +21,6 @@ use App\Models\Lease;
 use App\Models\User;
 use App\Services\Access\AuditLog;
 use App\Services\Billing\CancelCharge;
-use App\Services\Billing\CancelPaymentRequest;
 use App\Services\Billing\GenerateCharges;
 use App\Services\Notices\QueueLeaseNotice;
 use App\Support\BusinessClock;
@@ -37,7 +36,6 @@ final class EndLease
     public function __construct(
         private readonly GenerateCharges $generateCharges,
         private readonly CancelCharge $cancelCharge,
-        private readonly CancelPaymentRequest $cancelPaymentRequest,
         private readonly QueueLeaseNotice $queueLeaseNotice,
         private readonly AuditLog $auditLog,
     ) {}
@@ -113,8 +111,7 @@ final class EndLease
     }
 
     /**
-     * Cobrança que ainda guarda dinheiro não pode ser cancelada: a emissão dela sai do ar e o que foi pago volta no
-     * acerto.
+     * Inclusive a que já recebeu uma parte: o que foi pago volta no acerto.
      */
     private function cancelLaterCharges(Lease $lease, CarbonImmutable $keysReturnedOn, User $author): void
     {
@@ -123,12 +120,6 @@ final class EndLease
             ->where('competence', '>', Competence::fromDate($keysReturnedOn)->toString())
             ->get();
         foreach ($charges as $charge) {
-            if ($charge->holdsMoney()) {
-                $this->cancelPaymentRequest->forCharge($charge->id);
-
-                continue;
-            }
-
             $this->cancelCharge->cancel($charge, "Chaves entregues em {$keysReturnedOn->format('d/m/Y')}", $author);
         }
     }
