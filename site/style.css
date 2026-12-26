@@ -321,11 +321,11 @@ main:focus {
 }
 
 .stamp {
-    padding: 0.05rem 0.35rem;
+    padding: 0.05rem 0.25rem;
     border: 3px double var(--bottle);
     border-radius: 3px;
     color: var(--bottle);
-    font-size: 0.95rem;
+    font-size: 0.85rem;
     font-weight: 800;
     text-transform: uppercase;
     rotate: -8deg;
