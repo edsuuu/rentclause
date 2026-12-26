@@ -6,6 +6,7 @@ namespace App\Services\Leases;
 
 use App\Domain\Adjustment;
 use App\Domain\AdjustmentIndex;
+use App\Domain\AuditAction;
 use App\Domain\LeaseRules;
 use App\Domain\LeaseRuleViolation;
 use App\Domain\LeaseStatus;
@@ -16,6 +17,7 @@ use App\Exceptions\LeaseException;
 use App\Models\Lease;
 use App\Models\LeaseTerm;
 use App\Models\User;
+use App\Services\Access\AuditLog;
 use App\Services\Documents\DocumentStore;
 use App\Services\Documents\PdfRenderer;
 use App\Services\Notices\QueueLeaseNotice;
@@ -40,6 +42,7 @@ final class ApplyAdjustment
         private readonly PdfRenderer $renderer,
         private readonly DocumentStore $documentStore,
         private readonly QueueLeaseNotice $queueLeaseNotice,
+        private readonly AuditLog $auditLog,
     ) {}
 
     /**
@@ -125,6 +128,7 @@ final class ApplyAdjustment
                 'document_id' => $this->documentStore->put($lease, 'adjustment', $pdf)->id,
             ]);
             $this->queueLeaseNotice->add(NoticeKind::RentAdjusted, "lease:{$lease->id}:adjusted:{$startsOn->toDateString()}", $lease, $lease->tenant_id);
+            $this->auditLog->add($author, AuditAction::LeaseAdjusted, $lease->id, $lease->landlord_id);
 
             return $term;
         }, 3);

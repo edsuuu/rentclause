@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Leases;
 
+use App\Domain\AuditAction;
 use App\Domain\ChargeStatus;
 use App\Domain\Competence;
 use App\Domain\ContentHash;
@@ -20,6 +21,7 @@ use App\Models\Charge;
 use App\Models\Lease;
 use App\Models\Settlement;
 use App\Models\User;
+use App\Services\Access\AuditLog;
 use App\Services\Billing\AmountDue;
 use App\Services\Documents\DocumentStore;
 use App\Services\Documents\PdfRenderer;
@@ -46,6 +48,7 @@ final class SendSettlement
         private readonly PdfRenderer $renderer,
         private readonly DocumentStore $documentStore,
         private readonly QueueLeaseNotice $queueLeaseNotice,
+        private readonly AuditLog $auditLog,
     ) {}
 
     /**
@@ -187,6 +190,7 @@ final class SendSettlement
                 'answer_reason' => null,
             ]);
             $this->queueLeaseNotice->add(NoticeKind::SettlementSent, "settlement:{$settlement->id}:{$contentSha256}", $lease, $lease->tenant_id);
+            $this->auditLog->add($author, AuditAction::SettlementSent, $settlement->id, $lease->landlord_id);
 
             return $settlement;
         }, 3);

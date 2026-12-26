@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Billing;
 
+use App\Domain\AuditAction;
 use App\Domain\ChargeStatus;
 use App\Domain\PaymentAllocation;
 use App\Domain\RefundMethod;
@@ -16,6 +17,7 @@ use App\Models\Charge;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\User;
+use App\Services\Access\AuditLog;
 use App\Support\BusinessClock;
 use App\Support\Reason;
 use Carbon\CarbonImmutable;
@@ -33,6 +35,7 @@ final class RefundPayment
         private readonly PaymentGateway $gateway,
         private readonly AmountDue $amountDue,
         private readonly CancelPaymentRequest $cancelPaymentRequest,
+        private readonly AuditLog $auditLog,
     ) {}
 
     /**
@@ -157,7 +160,7 @@ final class RefundPayment
             }
             $allocation = PaymentAllocation::giveBack($amountCents, $left);
 
-            return Refund::query()->create([
+            $refund = Refund::query()->create([
                 'payment_id' => $payment->id,
                 'reference' => $reference,
                 'method' => $method,
@@ -169,6 +172,11 @@ final class RefundPayment
                 'reason' => $reason,
                 'author_id' => $authorId,
             ])->refresh();
+            if (! is_null($authorId)) {
+                $this->auditLog->add(User::query()->findOrFail($authorId), AuditAction::PaymentRefunded, $refund->id, $payment->charge()->firstOrFail()->landlordId());
+            }
+
+            return $refund;
         }, 3);
     }
 

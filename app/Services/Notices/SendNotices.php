@@ -99,11 +99,15 @@ final class SendNotices
     }
 
     /**
-     * Nulo quando o lembrete perdeu o sentido: a cobrança foi paga ou cancelada, o contrato acabou ou o
-     * dia dele passou.
+     * Nulo quando o lembrete perdeu o sentido: a cobrança foi paga ou cancelada, o contrato acabou, o
+     * dia dele passou ou a pessoa apagou a conta.
      */
     private function mail(Notice $notice): ?Mailable
     {
+        if ($notice->user()->firstOrFail()->isDeleted()) {
+            return null;
+        }
+
         if (is_null($notice->charge_id)) {
             return new LeaseNoticeMail($notice->kind, $notice->lease()->with(['property', 'terms', 'openExitRequest'])->firstOrFail());
         }

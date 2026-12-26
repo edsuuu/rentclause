@@ -7,9 +7,12 @@ namespace App\Providers;
 use App\Gateways\Asaas\AsaasGateway;
 use App\Gateways\FakeGateway;
 use App\Gateways\PaymentGateway;
+use App\Models\Charge;
 use App\Models\Document;
+use App\Models\Inspection;
 use App\Models\Invitation;
 use App\Models\Lease;
+use App\Models\MaintenanceRequest;
 use App\Models\Property;
 use App\Models\Receipt;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -45,6 +48,9 @@ final class AppServiceProvider extends ServiceProvider
         Route::model('document', Document::class);
         Route::model('property', Property::class);
         Route::model('invitation', Invitation::class);
+        Route::model('charge', Charge::class);
+        Route::model('inspection', Inspection::class);
+        Route::model('maintenanceRequest', MaintenanceRequest::class);
 
         RateLimiter::for('webhooks', fn (Request $request): Limit => Limit::perMinute((int) config('rentclause.payment.webhooks_per_minute'))->by((string) $request->ip()));
         RateLimiter::for('api', function (Request $request): Limit {

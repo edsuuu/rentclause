@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Leases;
 
+use App\Domain\AuditAction;
 use App\Domain\ChargeStatus;
 use App\Domain\Competence;
 use App\Domain\EndReason;
@@ -11,12 +12,14 @@ use App\Domain\LeaseRules;
 use App\Domain\LeaseRuleViolation;
 use App\Domain\LeaseStatus;
 use App\Domain\LeaseVersionStatus;
+use App\Domain\ManagerPermission;
 use App\Domain\NoticeKind;
 use App\Domain\RepossessionBasis;
 use App\Domain\SettlementStatus;
 use App\Exceptions\LeaseException;
 use App\Models\Lease;
 use App\Models\User;
+use App\Services\Access\AuditLog;
 use App\Services\Billing\CancelCharge;
 use App\Services\Billing\CancelPaymentRequest;
 use App\Services\Billing\GenerateCharges;
@@ -36,6 +39,7 @@ final class EndLease
         private readonly CancelCharge $cancelCharge,
         private readonly CancelPaymentRequest $cancelPaymentRequest,
         private readonly QueueLeaseNotice $queueLeaseNotice,
+        private readonly AuditLog $auditLog,
     ) {}
 
     /**
@@ -76,6 +80,7 @@ final class EndLease
             $lease->openExitRequest()->update(['open_lease_id' => null]);
             $lease->settlement()->create(['status' => SettlementStatus::Open]);
             $this->queueLeaseNotice->add(NoticeKind::LeaseEnded, "lease:{$lease->id}:ended", $lease, $lease->tenant_id);
+            $this->auditLog->add($author, AuditAction::LeaseEnded, $lease->id, $lease->landlord_id);
 
             return $lease;
         }, 3);
@@ -90,7 +95,7 @@ final class EndLease
      */
     private function assertCanEnd(Lease $lease, EndReason $reason, CarbonImmutable $keysReturnedOn, User $author, ?RepossessionBasis $basis): void
     {
-        if ($lease->status !== LeaseStatus::Active || $lease->landlord_id !== $author->id) {
+        if ($lease->status !== LeaseStatus::Active || ! $author->actsFor($lease->landlord_id, ManagerPermission::Leases)) {
             throw new LeaseException('Só o locador encerra, e só contrato ativo.');
         }
 
