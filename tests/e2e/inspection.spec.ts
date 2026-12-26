@@ -41,10 +41,13 @@ test('os dois montam, aceitam e a vistoria trava', async ({ signIn }) => {
 
 test('na saída, a foto da entrada fica à esquerda da foto de agora, até no celular', async ({ signIn }) => {
     const tenant = await signIn('pagante@example.com');
-    await tenant.setViewportSize({ width: 320, height: 700 });
     await tenant.goto('/locatario/vistorias');
     await tenant.getByRole('link', { name: 'Vistoria de saída' }).click();
-    const [before, now] = await Promise.all([0, 1].map((index) => tenant.getByTestId('room').first().getByRole('img').nth(index).boundingBox()));
-    expect(before?.y).toBeCloseTo(now?.y ?? 0, 0);
-    expect((before?.x ?? 0) + (before?.width ?? 0)).toBeLessThan(now?.x ?? 0);
+    for (const width of [320, 768, 1440, 1920]) {
+        await tenant.setViewportSize({ width, height: 700 });
+        const [before, now] = await Promise.all([0, 1].map((index) => tenant.getByTestId('room').first().getByRole('img').nth(index).boundingBox()));
+        expect(before?.y).toBeCloseTo(now?.y ?? 0, 0);
+        expect(before?.width).toBeCloseTo(now?.width ?? 0, 0);
+        expect((before?.x ?? 0) + (before?.width ?? 0)).toBeLessThan(now?.x ?? 0);
+    }
 });

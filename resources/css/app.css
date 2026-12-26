@@ -604,10 +604,15 @@
 
     .facts > div {
         display: grid;
-        grid-template-columns: 6.5rem minmax(0, 1fr);
-        gap: 0.75rem;
+        gap: 0.1rem 0.75rem;
         padding: 0.5rem 0;
         border-bottom: 1px solid var(--color-rule);
+    }
+
+    @media (min-width: 30rem) {
+        .facts > div {
+            grid-template-columns: 6.5rem minmax(0, 1fr);
+        }
     }
 
     .facts dt {
@@ -1302,17 +1307,26 @@
 
     .compare {
         display: grid;
+        --compare-gap: clamp(1.25rem, 4vw, 4rem);
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: clamp(0.75rem, 2vw, 2rem);
+        gap: var(--compare-gap);
     }
 
     .compare > * {
+        position: relative;
         align-content: start;
     }
 
-    .compare > * + * {
-        padding-left: clamp(0.75rem, 2vw, 2rem);
+    /* A linha fica no vão: recuo num lado só deixaria as fotos dele menores que as do outro. */
+    .compare > * + *::before {
+        position: absolute;
+        inset: 0 auto 0 calc(var(--compare-gap) / -2);
         border-left: 1px solid var(--color-rule);
+        content: '';
+    }
+
+    .compare .shots {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
     }
 
     .compare h4 {
@@ -1349,7 +1363,7 @@
     }
 
     .facts-wide > div {
-        grid-template-columns: minmax(0, 1fr);
+        gap: 0.75rem;
         align-items: center;
     }
 
@@ -1542,6 +1556,11 @@
         border-radius: 2px;
         background: var(--color-paper);
         color: var(--color-ink);
+    }
+
+    .field input:read-only:not([type='checkbox']) {
+        border-style: dashed;
+        background: transparent;
     }
 
     .field input::placeholder {
