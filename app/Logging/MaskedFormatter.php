@@ -14,9 +14,13 @@ final class MaskedFormatter extends LineFormatter
 {
     private const string MASK = '***';
 
-    private const array SECRET_KEYS = ['authorization', 'token', 'access_token', 'password', 'email', 'cpf', 'pix_code'];
+    private const array SECRET_KEYS = [
+        'authorization', 'token', 'access_token', 'asaas-access-token', 'api_key', 'password',
+        'name', 'email', 'cpf', 'cpfcnpj', 'pix_code', 'payload', 'encodedimage',
+    ];
 
     private const array SECRET_PATTERNS = [
+        '/\$aact_[^\s"\']+/',
         '/Bearer\s+[^\s"\']+/i',
         '#/(?:convite|nova-senha)/[^\s"\']+#',
         '/\b\d+\|[A-Za-z0-9]{40,}/',

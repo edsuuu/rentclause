@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Gateways\Asaas\AsaasGateway;
 use App\Gateways\FakeGateway;
 use App\Gateways\PaymentGateway;
 use App\Models\Document;
@@ -26,6 +27,7 @@ final class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(PaymentGateway::class, fn (): PaymentGateway => match (config('rentclause.payment.provider')) {
             'fake' => new FakeGateway,
+            'asaas' => $this->app->make(AsaasGateway::class),
             default => throw new LogicException('PAYMENT_PROVIDER desconhecido.'),
         });
     }
