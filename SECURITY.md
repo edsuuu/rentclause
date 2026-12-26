@@ -12,6 +12,7 @@ O projeto é mantido no tempo livre e não promete prazo de resposta. A correç�
 
 - Ver ou mudar contrato, cobrança, recibo, foto ou documento de outra pessoa.
 - Assinar por outra pessoa, ou ler o link de um convite que não é seu.
+- Descobrir o nome ou o CPF de quem ainda não aceitou o seu convite, ou se um e-mail convidado já tem conta.
 - Dar baixa sem pagamento, ou mudar o valor de uma cobrança.
 - Achar CPF, e-mail inteiro, senha, token ou chave no log ou numa resposta.
 

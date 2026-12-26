@@ -63,6 +63,7 @@ test('atraso com multa e juros, reajuste aos 12 meses e saída antes do prazo co
 
     await Flow.draft(landlord, property, 'locatario@example.com', { 'Multa por atraso (%)': '2', 'Juros por atraso ao mês (%)': '1', 'Multa de saída, em aluguéis': '3' });
     await landlord.getByLabel('Índice do reajuste anual').selectOption('ipca');
+    await Flow.invite(landlord, tenant, property, 'locatario@example.com');
     await Flow.send(landlord);
     await Flow.sign(landlord);
     await Flow.openToSign(tenant, property);

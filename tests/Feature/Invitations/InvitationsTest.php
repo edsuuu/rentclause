@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Domain\Cpf;
 use App\Domain\InvitationStatus;
 use App\Domain\LeaseStatus;
 use App\Livewire\Landlord;
+use App\Livewire\Leases\Show;
 use App\Livewire\Tenant;
 use App\Models\Invitation;
 use App\Models\Lease;
@@ -84,11 +86,48 @@ test('quem não tem conta recebe o convite, cria a conta, aceita e tem o e-mail 
     Livewire::actingAs($guest)->test(Tenant\Dashboard::class)->assertSee('Locador de Teste está preparando o contrato');
 });
 
-test('quem já tem conta com e-mail confirmado entra direto no rascunho, sem convite', function (): void {
-    $tenant = Rental::user();
-    inviteByForm(Rental::user(), $tenant->email)->assertHasNoErrors();
+test('com ou sem conta naquele e-mail, o locador recebe a mesma resposta, sem nome nem CPF antes do aceite', function (): void {
+    $landlord = Rental::user('Locador de Teste');
+    $guest = Rental::user('Pessoa Sigilosa');
+    $secrets = [$guest->name, (string) $guest->cpf, Cpf::format((string) $guest->cpf)];
 
-    expect(Lease::query()->sole()->tenant_id)->toBe($tenant->id)->and(Invitation::query()->count())->toBe(0);
+    $answers = [];
+    foreach ([$guest->email, 'sem.conta@example.com'] as $email) {
+        $form = inviteByForm($landlord, $email)->assertHasNoErrors()->assertRedirect(route('landlord.leases.index'));
+        $invitation = Invitation::query()->where('email', $email)->sole();
+        $pages = [json_encode([$form->snapshot, $form->effects], JSON_THROW_ON_ERROR)];
+        foreach ([route('landlord.leases.index'), route('landlord.dashboard'), route('landlord.leases.invitation', $invitation), route('api.leases.index')] as $url) {
+            $pages[] = (string) $this->actingAs($landlord)->get($url)->assertOk()->getContent();
+        }
+        foreach ($secrets as $secret) {
+            expect(implode('', $pages))->not->toContain($secret);
+        }
+        $answers[] = [str_replace($email, '', (string) session('status')), $invitation->status()];
+    }
+    expect($answers[0])->toBe($answers[1])->and(Lease::query()->count())->toBe(0);
+
+    $url = linkSentTo($guest->email);
+    $this->app['auth']->forgetGuards();
+    $this->get($url)->assertOk()->assertSee('Já tenho conta');
+    $this->post(route('login.store'), ['email' => $guest->email, 'password' => Rental::PASSWORD])->assertRedirect($url);
+    $this->post($url)->assertRedirect(route('tenant.dashboard'));
+    Livewire::actingAs($landlord)->test(Show::class, ['lease' => Lease::query()->sole()])->assertSee($guest->name)->assertSee($secrets[2]);
+});
+
+test('o rascunho não troca de locatário, tenha ou não conta o outro e-mail', function (): void {
+    $lease = Rental::draft()->lease()->sole();
+    $stranger = Rental::user('Pessoa Sigilosa');
+
+    foreach ([$stranger->email, 'sem.conta@example.com'] as $email) {
+        Livewire::actingAs($lease->landlord()->sole())->test(Landlord\Leases\Form::class, ['lease' => $lease])
+            ->set('tenantEmail', $email)
+            ->call('save')
+            ->assertHasErrors('tenantEmail')
+            ->assertSee('crie um contrato novo')
+            ->assertDontSee($stranger->name);
+    }
+    expect($lease->refresh()->tenant_id)->not->toBe($stranger->id)
+        ->and($lease->latestVersion()->sole()->content)->not->toContain($stranger->name);
     Notification::assertNothingSent();
 });
 

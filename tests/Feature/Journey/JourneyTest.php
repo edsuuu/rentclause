@@ -19,6 +19,7 @@ use Database\Seeders\PropertySeeder;
 use Database\Seeders\UserSeeder;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Tests\Support\Rental;
 
 /*
  * A jornada do critério 3 pelas telas, sem navegador. tests/e2e/journey.spec.ts faz o mesmo caminho, com os mesmos
@@ -61,7 +62,7 @@ test('atraso com multa e juros, reajuste aos 12 meses e saída antes do prazo co
         ->set('dueDay', '5')
         ->set('fine', '2')->set('interest', '1')->set('adjustmentIndex', 'ipca')->set('exitFineRents', '3')
         ->call('save')->assertHasNoErrors();
-    $lease = Lease::query()->where('tenant_id', $tenant->id)->sole();
+    $lease = Rental::acceptInvitation($tenant);
     Livewire::actingAs($landlord)->test(Show::class, ['lease' => $lease])->call('send')->assertHasNoErrors();
     foreach ([$landlord, $tenant] as $user) {
         Livewire::actingAs($user)->test(Show::class, ['lease' => $lease->refresh()])->set('password', UserSeeder::PASSWORD)->set('accepted', true)->call('sign')->assertHasNoErrors();

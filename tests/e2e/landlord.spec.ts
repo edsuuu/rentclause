@@ -50,7 +50,7 @@ test('convida quem não tem conta, e a pessoa aceita pelo link do e-mail', async
     await landlord.getByLabel('Imóvel').selectOption('Casa da Vila Nova');
     await landlord.getByLabel('E-mail do locatário').fill(email);
     await landlord.getByLabel('Aluguel por mês').fill('1.500,00');
-    await landlord.getByRole('button', { name: 'Salvar rascunho' }).click();
+    await landlord.getByRole('button', { name: 'Enviar convite' }).click();
     const invitation = landlord.getByTestId('invitation').filter({ hasText: email });
     await expect(invitation).toContainText('Convite enviado');
 

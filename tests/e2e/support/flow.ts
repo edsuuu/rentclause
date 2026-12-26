@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { Mailbox } from './mailbox';
 import { expect, PASSWORD } from './test';
 
 export class Flow {
@@ -17,8 +18,16 @@ export class Flow {
         }
     }
 
+    static async invite(landlord: Page, tenant: Page, property: string, tenantEmail: string): Promise<void> {
+        await landlord.getByRole('button', { name: 'Enviar convite' }).click();
+        await expect(landlord.getByTestId('invitation').filter({ hasText: tenantEmail })).toContainText('Convite enviado');
+        await tenant.goto(Mailbox.lastInvitation(tenantEmail));
+        await tenant.getByRole('button', { name: 'Aceitar convite' }).click();
+        await expect(tenant.getByText('Convite aceito e e-mail confirmado.')).toBeVisible();
+        await Flow.openLease(landlord, property);
+    }
+
     static async send(landlord: Page): Promise<string> {
-        await landlord.getByRole('button', { name: 'Salvar rascunho' }).click();
         await landlord.getByRole('button', { name: 'Enviar para assinatura' }).click();
         const hash = await landlord.getByTestId('content-hash').textContent();
         expect(hash).toMatch(/^[0-9a-f]{64}$/);

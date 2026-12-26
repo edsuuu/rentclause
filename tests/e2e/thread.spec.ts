@@ -18,6 +18,7 @@ test('do contrato assinado ao recibo, com o locador e o locatário em dois naveg
     const tenant = await signIn('locatario@example.com');
 
     await Flow.draft(landlord, PROPERTY, 'locatario@example.com', { 'Condomínio por mês': '400,00' });
+    await Flow.invite(landlord, tenant, PROPERTY, 'locatario@example.com');
     const hash = await Flow.send(landlord);
     await Flow.sign(landlord);
     await expect(landlord.getByText('Você já assinou. O contrato espera as outras assinaturas.')).toBeVisible();
@@ -68,7 +69,7 @@ test('com a rede lenta, o que a pessoa digita não se perde', async ({ signIn })
 
     await landlord.getByLabel('Imóvel').selectOption(PROPERTY);
     await landlord.getByLabel('Aluguel por mês').fill('mil reais');
-    await landlord.getByRole('button', { name: 'Salvar rascunho' }).click();
+    await landlord.getByRole('button', { name: 'Enviar convite' }).click();
     await expect(landlord.getByText('Escreva o valor como 1.850,00')).toBeVisible();
     await expect(landlord.getByLabel('E-mail do locatário')).toHaveValue('locatario@example.com');
 });

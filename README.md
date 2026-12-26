@@ -39,7 +39,7 @@ Todas as contas de exemplo têm a senha `senha de teste`.
 | E-mail | O que ver |
 |---|---|
 | `locador@example.com` | Locador com um contrato em andamento e um imóvel livre |
-| `locatario@example.com` | Conta nova: vira locatário quando receber o primeiro contrato |
+| `locatario@example.com` | Conta nova: vira locatário quando aceitar o primeiro convite |
 | `moradora@example.com` | Locatária com aluguel a pagar |
 | `locadora@example.com` e `inquilino@example.com` | Contrato reajustado, aditivo e acerto final |
 | `fiador@example.com` | Fiador com contrato para ler e assinar |
@@ -48,10 +48,18 @@ Todas as contas de exemplo têm a senha `senha de teste`.
 O caminho completo, em cinco minutos, com dois navegadores (ou uma janela normal e uma anônima):
 
 1. Entre como `locador@example.com` num deles.
-2. Clique em **Novo contrato**, escolha o apartamento livre, escreva `locatario@example.com` e o valor do aluguel. Clique em **Salvar rascunho** e em **Enviar para assinatura**. Assine repetindo a senha.
-3. No outro navegador, entre como `locatario@example.com`, clique em **Ler e assinar**, confira e assine. O contrato fica ativo e a primeira cobrança nasce.
-4. Em **Aluguel**, o locatário abre o simulador de pagamento e paga.
-5. Olhe o painel do locador sem recarregar: o mês recebe o carimbo, e o recibo aparece nas duas áreas.
+2. Clique em **Novo contrato**, escolha o apartamento livre, escreva `locatario@example.com` e o valor do aluguel. Clique em **Enviar convite**. O nome e o CPF do convidado só aparecem para o locador depois do aceite.
+3. O convite vai para o e-mail, que aqui é um arquivo. Pegue o link:
+
+   ```sh
+   grep -o 'http[^ ]*/convite/[A-Za-z0-9]*' storage/logs/mail.log | tail -1
+   ```
+
+   No outro navegador, entre como `locatario@example.com`, abra o link e clique em **Aceitar convite**.
+4. De volta ao locador, abra o rascunho em **Contratos**, clique em **Enviar para assinatura** e assine repetindo a senha.
+5. O locatário clica em **Ler e assinar**, confere e assina. O contrato fica ativo e a primeira cobrança nasce.
+6. Em **Aluguel**, o locatário abre o simulador de pagamento e paga.
+7. Olhe o painel do locador sem recarregar: o mês recebe o carimbo, e o recibo aparece nas duas áreas.
 
 Nenhum e-mail sai do seu computador. Convites e avisos ficam em `storage/logs/mail.log`.
 

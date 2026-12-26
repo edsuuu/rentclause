@@ -123,8 +123,8 @@ final class Form extends Component
     }
 
     /**
-     * Quem já tem conta com e-mail confirmado entra direto no rascunho. Para os outros, o que foi preenchido
-     * vai num convite, e o rascunho nasce quando a pessoa aceita.
+     * Contrato novo sempre vira convite, com ou sem conta naquele e-mail. O rascunho traz nome e CPF, então só nasce
+     * no aceite, e a resposta não conta ao locador quem já tem conta.
      *
      * @throws JsonException
      */
@@ -134,30 +134,29 @@ final class Form extends Component
         $this->validate();
 
         $property = Property::query()->whereIn('landlord_id', $this->landlordIds())->findOrFail((int) $this->propertyId);
-        $tenant = User::query()->where('email', $this->tenantEmail)->whereNotNull('email_verified_at')->first();
-        if (is_null($this->leaseId) && (is_null($tenant) || ! is_null($this->invitationId))) {
+        if (is_null($this->leaseId)) {
             $this->saveInvitation($inviteTenant, $property);
 
             return;
         }
 
-        if (is_null($tenant)) {
-            $this->addError('tenantEmail', 'Não há conta com este e-mail confirmado. Para convidar outra pessoa, crie um contrato novo.');
+        $lease = $this->draft();
+        $tenant = $lease->tenant()->firstOrFail();
+        if ($this->tenantEmail !== $tenant->email) {
+            $this->addError('tenantEmail', 'O locatário deste rascunho não muda. Para alugar a outra pessoa, crie um contrato novo: ela recebe um convite.');
 
             return;
         }
 
         try {
-            $version = is_null($this->leaseId)
-                ? $draftLease->create($property, $tenant, $this->terms())
-                : $draftLease->update($this->draft()->latestVersion()->firstOrFail(), $property, $tenant, $this->terms());
+            $draftLease->update($lease->latestVersion()->firstOrFail(), $property, $tenant, $this->terms());
         } catch (LeaseRuleViolation|LeaseException $exception) {
             $this->addError('lease', $exception->getMessage());
 
             return;
         }
 
-        $this->redirectRoute('landlord.leases.show', $version->lease_id);
+        $this->redirectRoute('landlord.leases.show', $lease->id);
     }
 
     /**
@@ -258,7 +257,11 @@ final class Form extends Component
     {
         return view('livewire.landlord.leases.form', [
             'isEditing' => ! is_null($this->leaseId),
-            'isInviting' => ! is_null($this->invitationId),
+            'submitLabel' => match (true) {
+                ! is_null($this->leaseId) => 'Salvar rascunho',
+                ! is_null($this->invitationId) => 'Salvar convite',
+                default => 'Enviar convite',
+            },
             'properties' => Property::query()->whereIn('landlord_id', $this->landlordIds())->orderBy('name')->pluck('name', 'id')->all(),
             'guarantees' => array_map(fn (GuaranteeType $type): array => ['value' => $type->value, 'label' => $type->label()], GuaranteeType::cases()),
             'indexes' => array_map(fn (AdjustmentIndex $index): array => ['value' => $index->value, 'label' => $index->label()], AdjustmentIndex::cases()),

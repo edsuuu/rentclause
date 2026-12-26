@@ -54,16 +54,15 @@ test('o locador cria, corrige e envia o contrato pela tela', function (): void {
         ->call('save')
         ->assertHasErrors('lease')
         ->assertSee('art. 42');
-    $form->set('billingMode', 'postpaid')->call('save')->assertHasNoErrors();
-
-    $lease = Lease::query()->sole();
-    $form->assertRedirect(route('landlord.leases.show', $lease));
+    $form->set('billingMode', 'postpaid')->call('save')->assertHasNoErrors()->assertRedirect(route('landlord.leases.index'));
+    $lease = Rental::acceptInvitation($tenant);
 
     Livewire::actingAs($landlord)->test(Landlord\Leases\Form::class, ['lease' => $lease])
         ->assertSet('rent', '1.850,00')
         ->set('rent', '1.900,50')
         ->call('save')
-        ->assertHasNoErrors();
+        ->assertHasNoErrors()
+        ->assertRedirect(route('landlord.leases.show', $lease));
 
     Livewire::actingAs($landlord)->test(Leases\Show::class, ['lease' => $lease])
         ->assertSee('1.900,50')

@@ -20,7 +20,8 @@ test('fiador casado: convite, aviso do cônjuge, recusa com motivo e contrato at
     await landlord.getByLabel('E-mail do locatário').fill('morador@example.com');
     await landlord.getByLabel('Aluguel por mês').fill('1.500,00');
     await landlord.getByLabel('Garantia').selectOption('guarantor');
-    await landlord.getByRole('button', { name: 'Salvar rascunho' }).click();
+    const tenant = await signIn('morador@example.com');
+    await Flow.invite(landlord, tenant, property, 'morador@example.com');
     await landlord.getByLabel('E-mail do fiador').fill('avalista@example.com');
     await landlord.getByRole('button', { name: 'Convidar fiador' }).click();
     await expect(landlord.getByTestId('guarantor')).toContainText('Convite enviado');
@@ -57,7 +58,6 @@ test('fiador casado: convite, aviso do cônjuge, recusa com motivo e contrato at
     await landlord.getByRole('button', { name: 'Enviar para assinatura' }).click();
     await Flow.sign(landlord);
 
-    const tenant = await signIn('morador@example.com');
     await Flow.openToSign(tenant, property);
     await Flow.sign(tenant);
     await openPaper(guarantor, '/fiador/contratos', property);

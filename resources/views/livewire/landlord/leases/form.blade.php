@@ -15,7 +15,7 @@
                             <option value="{{ $id }}">{{ $name }}</option>
                         @endforeach
                     </x-ui.field>
-                    <x-ui.field name="tenantEmail" label="E-mail do locatário" type="email" wire:model="tenantEmail" maxlength="255" autocomplete="off" hint="Se a pessoa ainda não tem conta, ela recebe um convite neste e-mail." wide required />
+                    <x-ui.field name="tenantEmail" label="E-mail do locatário" type="email" wire:model="tenantEmail" maxlength="255" autocomplete="off" :readonly="$isEditing" :hint="$isEditing ? 'Para alugar a outra pessoa, crie um contrato novo.' : 'A pessoa recebe um convite neste e-mail. O nome e o CPF dela só aparecem para você depois que ela aceitar.'" wide required />
                 </div>
             </fieldset>
 
@@ -49,7 +49,7 @@
                     @if ($guaranteeType === 'deposit')
                         <x-ui.field name="deposit" label="Valor da caução" wire:model="deposit" inputmode="decimal" autocomplete="off" hint="Até três aluguéis, em caderneta de poupança (art. 38, § 2º)." required />
                     @elseif ($guaranteeType === 'guarantor')
-                        <p class="notice">Você convida o fiador pelo e-mail dele na próxima tela, com o rascunho pronto.</p>
+                        <p class="notice">Você convida o fiador pelo e-mail dele no rascunho, depois que o locatário aceitar.</p>
                     @endif
                     <x-ui.field name="billingMode" label="Quando o aluguel vence" wire:model="billingMode" wide>
                         @foreach ($billingModes as $billingMode)
@@ -82,9 +82,9 @@
             <div class="form-end">
                 <x-ui.error name="lease" />
                 <button class="button" type="submit" wire:loading.attr="disabled">
-                    <span wire:loading.remove>{{ $isInviting ? 'Salvar convite' : 'Salvar rascunho' }}</span><span wire:loading>Salvando…</span>
+                    <span wire:loading.remove>{{ $submitLabel }}</span><span wire:loading>Salvando…</span>
                 </button>
-                <p class="hint">{{ $isEditing || $isInviting ? 'Nada é enviado para assinatura agora.' : 'Você ainda confere o texto antes de enviar para assinatura.' }}</p>
+                <p class="hint">{{ $isEditing ? 'Nada é enviado para assinatura agora.' : 'Quando a pessoa aceitar, você confere o texto antes de enviar para assinatura.' }}</p>
             </div>
         </form>
     @endif

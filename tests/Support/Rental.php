@@ -22,6 +22,7 @@ use App\Models\User;
 use App\Services\Billing\PaymentSync;
 use App\Services\Billing\RecordManualPayment;
 use App\Services\Billing\StartPayment;
+use App\Services\Invitations\AcceptInvitation;
 use App\Services\Invitations\InviteTenant;
 use App\Services\Leases\DraftLease;
 use App\Services\Leases\LockVersion;
@@ -110,6 +111,17 @@ final class Rental
         $invitation->update(['token_hash' => InviteTenant::hash($token)]);
 
         return $invitation;
+    }
+
+    /**
+     * Aceita como quem abriu o link do e-mail, com o token trocado por um conhecido.
+     */
+    public static function acceptInvitation(User $guest): Lease
+    {
+        $invitation = Invitation::query()->open()->where('email', $guest->email)->sole();
+        $invitation->update(['token_hash' => InviteTenant::hash(self::INVITATION_TOKEN)]);
+
+        return app(AcceptInvitation::class)->accept(self::INVITATION_TOKEN, $guest);
     }
 
     /**
