@@ -17,7 +17,7 @@ final class BrCode
             .self::field('26', self::field('00', 'br.gov.bcb.pix').self::field('01', $key))
             .self::field('52', '0000')
             .self::field('53', '986')
-            .self::field('54', sprintf('%d.%02d', intdiv($amountCents, 100), $amountCents % 100))
+            .self::field('54', Money::toDecimal($amountCents))
             .self::field('58', 'BR')
             .self::field('59', self::ascii($receiver, 25))
             .self::field('60', self::ascii($city, 15))

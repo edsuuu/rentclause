@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domain;
 
+use InvalidArgumentException;
+
 final class Money
 {
     private const int MAX_REAIS_DIGITS = 9;
@@ -31,5 +33,25 @@ final class Money
         }
 
         return (int) $reais * 100 + (int) mb_str_pad($matches[2] ?? '', 2, '0');
+    }
+
+    /**
+     * Reais com ponto e duas casas, como "1850.05": o formato do Pix e do provedor.
+     */
+    public static function toDecimal(int $cents): string
+    {
+        return sprintf('%d.%02d', intdiv($cents, 100), $cents % 100);
+    }
+
+    /**
+     * O contrário de toDecimal(). Aceita "1850", "1850.5" e "1850.50", nunca menos de um centavo.
+     */
+    public static function fromDecimal(string $value): int
+    {
+        if (preg_match('/^(\d{1,'.self::MAX_REAIS_DIGITS.'})(?:\.(\d{1,2})0*)?$/', $value, $matches) !== 1) {
+            throw new InvalidArgumentException('Valor em reais inválido.');
+        }
+
+        return (int) $matches[1] * 100 + (int) mb_str_pad($matches[2] ?? '', 2, '0');
     }
 }
