@@ -25,7 +25,7 @@ final class LeaseTimeline
     {
         $charges = $lease->charges()->with('payments')->get()->keyBy('competence');
         $month = Competence::fromDate($lease->starts_on);
-        $last = Competence::fromDate($lease->ends_on);
+        $last = Competence::fromDate($lease->keys_returned_on ?? $lease->ends_on);
 
         // Contrato que passou do prazo continua cobrando: a última etiqueta é a da última cobrança.
         $lastCharged = $charges->keys()->last();

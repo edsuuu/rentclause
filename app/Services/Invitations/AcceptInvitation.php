@@ -6,12 +6,14 @@ namespace App\Services\Invitations;
 
 use App\Domain\InvitationStatus;
 use App\Domain\LeaseRuleViolation;
+use App\Domain\SignatoryRole;
 use App\Exceptions\InvitationException;
 use App\Exceptions\LeaseException;
 use App\Models\Invitation;
 use App\Models\Lease;
 use App\Models\User;
 use App\Services\Leases\DraftLease;
+use App\Services\Leases\ManageGuarantor;
 use App\Support\BusinessClock;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -20,7 +22,10 @@ use SensitiveParameter;
 
 final class AcceptInvitation
 {
-    public function __construct(private readonly DraftLease $draftLease) {}
+    public function __construct(
+        private readonly DraftLease $draftLease,
+        private readonly ManageGuarantor $manageGuarantor,
+    ) {}
 
     /**
      * Convite que não existe, venceu, foi usado ou foi cancelado dá a mesma resposta: nulo.
@@ -69,6 +74,10 @@ final class AcceptInvitation
 
             // Lido de novo: o locador pode ter mudado as condições depois de a pessoa abrir o link.
             $current = Invitation::query()->with('property')->findOrFail($invitation->id);
+            if ($current->role !== SignatoryRole::Tenant) {
+                return $this->manageGuarantor->join($current->lease()->firstOrFail(), $current->role, $user);
+            }
+
             $version = $this->draftLease->create($current->property()->firstOrFail(), $user, $current->terms);
             $current->update(['lease_id' => $version->lease_id]);
 

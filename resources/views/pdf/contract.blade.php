@@ -1,7 +1,7 @@
 @extends('pdf.layout')
-@section('title', 'Contrato '.$version->lease_id)
+@section('title', $version->kind->label().' do contrato '.$version->lease_id)
 @section('content')
-    @include('contracts.document')
+    @include($view)
 
     <h2>Registro das assinaturas</h2>
     <p>Assinatura eletrônica simples: registra a conta, o e-mail confirmado e o aparelho de quem assinou. Não confere documento de identidade e não usa certificado ICP-Brasil.</p>

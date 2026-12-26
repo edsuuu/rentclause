@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Leases;
 
 use App\Domain\LeaseStatus;
+use App\Domain\LeaseVersionKind;
 use App\Domain\LeaseVersionStatus;
 use App\Exceptions\LeaseException;
 use App\Models\Lease;
@@ -24,6 +25,7 @@ final class ActivateLease
         private readonly ContractPdf $contractPdf,
         private readonly DocumentStore $documentStore,
         private readonly GenerateCharges $generateCharges,
+        private readonly PropertyCalendar $propertyCalendar,
     ) {}
 
     /**
@@ -37,7 +39,7 @@ final class ActivateLease
     }
 
     /**
-     * Quando as duas partes assinam juntas, só quem passa do UPDATE grava o PDF e gera a cobrança.
+     * Quando as partes assinam juntas, só quem passa do UPDATE grava o PDF e gera a cobrança.
      * Chamar de novo depois de ativo não faz nada.
      *
      * @throws LeaseException
@@ -50,8 +52,15 @@ final class ActivateLease
         }
 
         $pdf = $this->contractPdf->render($version);
+        $content = $version->contract();
+        $lease = $version->lease()->firstOrFail();
+        $endsOn = $content['ends_on'] ?? $content['changes']['ends_on'] ?? null;
 
-        DB::transaction(function () use ($version, $pdf): void {
+        DB::transaction(function () use ($version, $pdf, $content, $lease, $endsOn): void {
+            if (! is_null($endsOn)) {
+                $this->propertyCalendar->assertFree($lease, $lease->starts_on->toDateString(), $endsOn);
+            }
+
             $affectedRows = LeaseVersion::query()
                 ->whereKey($version->id)
                 ->where('status', LeaseVersionStatus::AwaitingSignature)
@@ -61,11 +70,16 @@ final class ActivateLease
                 return;
             }
 
-            $lease = Lease::query()->findOrFail($version->lease_id);
-            $document = $this->documentStore->put($lease, 'contract', $pdf);
+            $lease = Lease::claim($lease->id);
+            $document = $this->documentStore->put($lease, $version->kind->value, $pdf);
             LeaseVersion::query()->whereKey($version->id)->update(['document_id' => $document->id]);
 
-            $content = $version->contract();
+            if ($version->kind === LeaseVersionKind::Addendum) {
+                $this->applyAddendum($lease, $content['changes']);
+
+                return;
+            }
+
             LeaseTerm::query()->create([
                 'lease_id' => $lease->id,
                 'starts_on' => $content['starts_on'],
@@ -81,6 +95,31 @@ final class ActivateLease
             $this->generateCharges->forLease($lease);
         }, 3);
 
-        Log::channel('leases')->info('[INFO] contrato ativo', ['lease_version_id' => $version->id]);
+        Log::channel('leases')->info('[INFO] versão assinada por todos', ['lease_version_id' => $version->id]);
+    }
+
+    /**
+     * O original não é tocado: muda o fim do contrato e nasce a linha de valores, que leva junto a multa e os
+     * juros de antes. Na mesma data de um reajuste, vale o que as partes assinaram depois.
+     *
+     * @param  array{ends_on?: string, amounts?: array{starts_on: string, rent_cents: int, condo_fee_cents: int, property_tax_cents: int, discount_cents: int}}  $changes
+     */
+    private function applyAddendum(Lease $lease, array $changes): void
+    {
+        if (isset($changes['ends_on'])) {
+            $lease->update(['ends_on' => $changes['ends_on']]);
+        }
+
+        if (! isset($changes['amounts'])) {
+            return;
+        }
+
+        $current = $lease->terms()->reorder('starts_on', 'desc')->firstOrFail();
+        $sameDay = $lease->terms()->whereDate('starts_on', $changes['amounts']['starts_on'])->first() ?? new LeaseTerm(['lease_id' => $lease->id]);
+        $sameDay->fill([
+            ...$changes['amounts'],
+            'fine_basis_points' => $current->fine_basis_points,
+            'monthly_interest_basis_points' => $current->monthly_interest_basis_points,
+        ])->save();
     }
 }

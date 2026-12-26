@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Invitations;
 
 use App\Domain\LeaseRuleViolation;
+use App\Domain\SignatoryRole;
 use App\Exceptions\InvitationException;
 use App\Exceptions\LeaseException;
 use App\Models\Invitation;
@@ -42,7 +43,7 @@ final class InviteTenant
     {
         $this->assertCanInvite($property, $email, $terms);
 
-        $open = Invitation::query()->open()->where('property_id', $property->id)->where('email', $email)->first();
+        $open = Invitation::query()->open()->forTenant()->where('property_id', $property->id)->where('email', $email)->first();
         if (! is_null($open)) {
             return $this->update($open, $property, $email, $terms);
         }
@@ -52,6 +53,7 @@ final class InviteTenant
         $invitation = Invitation::query()->create([
             'landlord_id' => $property->landlord_id,
             'property_id' => $property->id,
+            'role' => SignatoryRole::Tenant,
             'email' => $email,
             'terms' => $terms,
             'token_hash' => self::hash($token),

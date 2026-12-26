@@ -21,7 +21,7 @@ use JsonException;
 
 final class LeaseController
 {
-    private const array RELATIONS = ['latestVersion.signatures'];
+    private const array RELATIONS = ['latestVersion.signatures', 'terms'];
 
     public function index(#[CurrentUser] User $user): AnonymousResourceCollection
     {

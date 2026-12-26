@@ -70,6 +70,9 @@ final class GenerateCharges
         return $created;
     }
 
+    /**
+     * Confere o contrato de novo na fila dele: se as chaves voltaram enquanto a conta era feita, não nasce cobrança.
+     */
     private function create(Lease $lease, Competence $competence): int
     {
         [$firstUsedOn, $lastUsedOn] = $this->usedDays($lease, $competence);
@@ -77,6 +80,10 @@ final class GenerateCharges
         $items = $this->items($term, $competence, $firstUsedOn, $lastUsedOn);
 
         return DB::transaction(function () use ($lease, $competence, $term, $items): int {
+            if (Lease::claim($lease->id)->status !== LeaseStatus::Active) {
+                return 0;
+            }
+
             $insertedRows = Charge::query()->insertOrIgnore([
                 'lease_id' => $lease->id,
                 'competence' => $competence->toString(),

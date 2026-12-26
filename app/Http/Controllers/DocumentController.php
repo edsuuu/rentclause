@@ -18,7 +18,14 @@ final class DocumentController
 {
     public function show(Document $document, DocumentStore $documentStore): Response
     {
-        return $this->pdf($documentStore->read($document), "contrato-{$document->lease_id}.pdf");
+        $name = match ($document->kind) {
+            'addendum' => 'aditivo',
+            'adjustment' => 'reajuste',
+            'termination' => 'acerto',
+            default => 'contrato',
+        };
+
+        return $this->pdf($documentStore->read($document), "{$name}-{$document->lease_id}.pdf");
     }
 
     /**

@@ -3,12 +3,7 @@
 
     <h2 class="sheet-title">Contrato de locação de imóvel residencial</h2>
 
-    @foreach ($contract['parties'] as $party)
-        <p>
-            <strong>{{ App\Domain\SignatoryRole::from($party['role'])->label() }}:</strong>
-            {{ $party['name'] }}, CPF {{ $party['cpf'] }}, e-mail {{ $party['email'] }}.
-        </p>
-    @endforeach
+    @include('contracts.parties', ['parties' => $contract['parties']])
 
     <ol class="clauses">
         @foreach ($contract['clauses'] as $clause)

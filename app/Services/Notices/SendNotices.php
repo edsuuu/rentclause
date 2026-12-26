@@ -8,6 +8,7 @@ use App\Domain\ChargeStatus;
 use App\Domain\LeaseStatus;
 use App\Domain\NoticeKind;
 use App\Mail\ChargeReminderMail;
+use App\Mail\LeaseNoticeMail;
 use App\Mail\PaymentReceivedMail;
 use App\Models\Notice;
 use App\Services\Billing\AmountDue;
@@ -103,6 +104,10 @@ final class SendNotices
      */
     private function mail(Notice $notice): ?Mailable
     {
+        if (is_null($notice->charge_id)) {
+            return new LeaseNoticeMail($notice->kind, $notice->lease()->with(['property', 'terms', 'openExitRequest'])->firstOrFail());
+        }
+
         $charge = $notice->charge()->with('lease.property')->firstOrFail();
         if ($notice->kind === NoticeKind::PaymentReceived) {
             return new PaymentReceivedMail($notice->payment()->with('receipt')->firstOrFail(), $charge);

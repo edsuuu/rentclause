@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\LeaseRuleViolation;
 use App\Exceptions\InvitationException;
 use App\Exceptions\LeaseException;
 use App\Services\Invitations\AcceptInvitation;
@@ -44,6 +45,7 @@ final class InvitationController
             'email' => $invitation->email,
             'landlord' => $invitation->landlord()->firstOrFail()->name,
             'address' => $invitation->property()->firstOrFail()->address(),
+            'role' => $invitation->role,
         ]);
     }
 
@@ -53,14 +55,18 @@ final class InvitationController
     public function accept(Request $request, AcceptInvitation $acceptInvitation, string $token): RedirectResponse|Response
     {
         try {
-            $acceptInvitation->accept($token, $request->user() ?? abort(401));
+            $lease = $acceptInvitation->accept($token, $request->user() ?? abort(401));
         } catch (InvitationException) {
             return $this->show($request, $acceptInvitation, $token);
-        } catch (LeaseException $exception) {
+        } catch (LeaseException|LeaseRuleViolation $exception) {
             return redirect()->route('invitations.show', $token)->withErrors(['invitation' => $exception->getMessage()]);
         }
 
         $request->session()->forget('invited_email');
+
+        if ($lease->tenant_id !== $request->user()->id) {
+            return redirect()->route('guarantor.leases.show', $lease)->with('status', 'Convite aceito e e-mail confirmado.');
+        }
 
         return redirect()->route('tenant.dashboard')->with('status', 'Convite aceito e e-mail confirmado. O contrato aparece aqui quando o locador enviar.');
     }

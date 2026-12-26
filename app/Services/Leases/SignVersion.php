@@ -11,6 +11,7 @@ use App\Models\LeaseVersion;
 use App\Models\Signature;
 use App\Models\User;
 use App\Support\BusinessClock;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -54,20 +55,17 @@ final class SignVersion
             throw new LeaseException('O conteúdo deste contrato não confere com o hash gravado. A assinatura foi recusada.');
         }
 
-        $signature = Signature::query()->createOrFirst(
-            ['lease_version_id' => $version->id, 'user_id' => $user->id],
-            [
-                'role' => $role,
-                'name' => $user->name,
-                'cpf' => $user->cpf,
-                'email' => $user->email,
-                'email_verified_at' => $user->email_verified_at,
-                'ip' => $ip,
-                'user_agent' => mb_substr($userAgent, 0, 500),
-                'content_sha256' => $version->content_sha256,
-                'signed_at' => BusinessClock::now(),
-            ],
-        );
+        $signature = $this->store($version, $user, [
+            'role' => $role,
+            'name' => $user->name,
+            'cpf' => $user->cpf,
+            'email' => $user->email,
+            'email_verified_at' => $user->email_verified_at,
+            'ip' => $ip,
+            'user_agent' => mb_substr($userAgent, 0, 500),
+            'content_sha256' => $version->content_sha256,
+            'signed_at' => BusinessClock::now(),
+        ]);
         Log::channel('leases')->info('[INFO] contrato assinado', ['lease_version_id' => $version->id, 'user_id' => $user->id]);
 
         if ($this->activateLease->hasAllSignatures($version)) {
@@ -75,6 +73,31 @@ final class SignVersion
         }
 
         return $signature;
+    }
+
+    /**
+     * Relê a versão travada: um cancelamento no mesmo instante passa antes ou depois, nunca no meio. Assinar de
+     * novo devolve a assinatura que já existe.
+     *
+     * @param  array<string, mixed>  $values
+     *
+     * @throws LeaseException
+     */
+    private function store(LeaseVersion $version, User $user, array $values): Signature
+    {
+        return DB::transaction(function () use ($version, $user, $values): Signature {
+            $current = LeaseVersion::claim($version->id);
+            $signature = $current->signatures()->where('user_id', $user->id)->first();
+            if (! is_null($signature)) {
+                return $signature;
+            }
+
+            if ($current->status !== LeaseVersionStatus::AwaitingSignature) {
+                throw new LeaseException('Este contrato não está mais esperando assinatura. Abra de novo.');
+            }
+
+            return $current->signatures()->create(['user_id' => $user->id, ...$values]);
+        }, 3);
     }
 
     /**
