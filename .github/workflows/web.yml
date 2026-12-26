@@ -50,6 +50,7 @@ jobs:
       - run: composer install --no-interaction --no-progress
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.engine }}
+        timeout-minutes: 8
       - run: npm run e2e -- --project=${{ matrix.engine }}
       - if: ${{ !cancelled() && matrix.engine == 'chromium' }}
         run: npm run shots -- landlord tenant --output=test-results/media
