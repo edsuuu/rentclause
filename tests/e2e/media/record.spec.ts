@@ -12,8 +12,11 @@ test('do contrato ao recibo, gravado', async ({ signIn }) => {
     test.setTimeout(240_000);
     const landlordSize = { width: 1280, height: 800 };
     const { viewport: tenantSize } = devices['iPhone 14'];
-    const landlord = await signIn('locador@example.com', { viewport: landlordSize, recordVideo: { dir: FOLDER, size: landlordSize } });
-    const tenant = await signIn('locatario@example.com', { viewport: tenantSize, recordVideo: { dir: FOLDER, size: tenantSize } });
+    // Os dois começam e terminam juntos, para o ffmpeg só pôr um vídeo ao lado do outro.
+    const [landlord, tenant] = await Promise.all([
+        signIn('locador@example.com', { viewport: landlordSize, recordVideo: { dir: FOLDER, size: landlordSize } }),
+        signIn('locatario@example.com', { viewport: tenantSize, recordVideo: { dir: FOLDER, size: tenantSize } }),
+    ]);
     const startedAt = Date.now();
 
     await Flow.draft(landlord, PROPERTY, 'locatario@example.com');
@@ -41,7 +44,6 @@ test('do contrato ao recibo, gravado', async ({ signIn }) => {
     await tenant.waitForTimeout(3_000);
     expect(Date.now() - startedAt).toBeGreaterThan(20_000);
 
-    // Os dois fecham juntos: é pelo fim que o ffmpeg acerta um vídeo com o outro.
     await Promise.all([landlord.context().close(), tenant.context().close()]);
     await landlord.video()?.saveAs(`${FOLDER}/landlord.webm`);
     await tenant.video()?.saveAs(`${FOLDER}/tenant.webm`);
