@@ -90,7 +90,8 @@
         text-decoration-color: currentColor;
     }
 
-    :focus-visible {
+    :focus-visible,
+    input[type='date']:focus-within {
         outline: 3px solid var(--focus);
         outline-offset: 3px;
         border-radius: 2px;
@@ -695,7 +696,7 @@
         color: var(--color-seal);
     }
 
-    @media (min-width: 64rem) {
+    @media (min-width: 80rem) {
         .tally {
             grid-template-columns: 1.5fr 1fr 1fr 1.2fr;
         }
@@ -933,7 +934,13 @@
         padding-right: 2rem;
     }
 
-    @media (max-width: 63.99rem) {
+    @media (min-width: 80rem) {
+        .ledger td:not([data-label='Imóvel'], [data-label='Locatário']) {
+            white-space: nowrap;
+        }
+    }
+
+    @media (max-width: 79.99rem) {
         .ledger,
         .ledger tbody,
         .ledger tr {
@@ -977,7 +984,7 @@
         }
     }
 
-    @media (min-width: 40rem) and (max-width: 63.99rem) {
+    @media (min-width: 40rem) and (max-width: 79.99rem) {
         .ledger tr {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
