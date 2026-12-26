@@ -71,13 +71,15 @@ test('cada pessoa só chega ao que é dela', function (string $row) use ($matrix
             default => $allow['*'] ?? 404,
         };
 
+        // Uma pessoa por minuto, para o limite de tentativas não responder no lugar da rota.
+        $this->travel(1)->minutes();
         app('auth')->forgetGuards();
         $this->flushSession();
         $response = $isApi
             ? $this->json($route->methods()[0], $url, $line['data'] ?? [], bearer($user))
             : ($user instanceof User ? $this->actingAs($user) : $this)->call($route->methods()[0], $url, $line['data'] ?? []);
 
-        expect($response->status())->toBe($expected, "{$persona} em {$row}");
+        expect($response->getStatusCode())->toBe($expected, "{$persona} em {$row}");
         if (is_null($user) && ! isset($allow['guest']) && ! $isApi) {
             $response->assertRedirect(route('login'));
         }

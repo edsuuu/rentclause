@@ -7,9 +7,12 @@ namespace Tests\Support;
 use App\Gateways\FakeGateway;
 use App\Models\Charge;
 use App\Models\Document;
+use App\Models\Invitation;
 use App\Models\Lease;
 use App\Models\LeaseVersion;
 use App\Models\PaymentRequest;
+use App\Models\Property;
+use App\Models\PropertyPhoto;
 use App\Models\Receipt;
 use App\Models\User;
 use App\Services\Billing\StartPayment;
@@ -81,6 +84,24 @@ final class AccessWorld
     public function paymentRequest(): PaymentRequest
     {
         return $this->once('paymentRequest', fn (): PaymentRequest => app(StartPayment::class)->start($this->charge()));
+    }
+
+    public function property(): Property
+    {
+        return $this->once('property', fn (): Property => Rental::property($this->person('landlord')));
+    }
+
+    public function photo(): PropertyPhoto
+    {
+        return $this->once('photo', fn (): PropertyPhoto => Rental::photo($this->property()));
+    }
+
+    /**
+     * Convite do locador para a pessoa "invited" da matriz.
+     */
+    public function invitation(): Invitation
+    {
+        return $this->once('invitation', fn (): Invitation => Rental::invitation($this->person('landlord'), $this->person('invited')->email));
     }
 
     public function device(): PersonalAccessToken

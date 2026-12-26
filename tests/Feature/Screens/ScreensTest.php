@@ -72,7 +72,7 @@ test('o locador cria, corrige e envia o contrato pela tela', function (): void {
     Livewire::actingAs($landlord)->test(Leases\Show::class, ['lease' => $lease])->call('send')->assertNotFound();
 });
 
-test('o formulário recusa imóvel de outro, e-mail sem conta e valor errado', function (): void {
+test('o formulário recusa imóvel de outro e valor errado', function (): void {
     $landlord = Rental::user();
     $otherProperty = Rental::property(Rental::user());
 
@@ -82,13 +82,6 @@ test('o formulário recusa imóvel de outro, e-mail sem conta e valor errado', f
         ->set('rent', '-5')
         ->call('save')
         ->assertHasErrors(['propertyId', 'rent']);
-
-    Livewire::actingAs($landlord)->test(Landlord\Leases\Form::class)
-        ->set('propertyId', (string) Rental::property($landlord)->id)
-        ->set('tenantEmail', Rental::user(isVerified: false)->email)
-        ->set('rent', '1.000,00')
-        ->call('save')
-        ->assertHasErrors('tenantEmail');
     expect(Lease::query()->count())->toBe(0);
 });
 

@@ -6,17 +6,22 @@ namespace Tests\Support;
 
 use App\Gateways\FakeGateway;
 use App\Models\Charge;
+use App\Models\Invitation;
 use App\Models\Lease;
 use App\Models\LeaseVersion;
 use App\Models\Property;
+use App\Models\PropertyPhoto;
 use App\Models\Receipt;
 use App\Models\Signature;
 use App\Models\User;
 use App\Services\Billing\PaymentSync;
 use App\Services\Billing\StartPayment;
+use App\Services\Invitations\InviteTenant;
 use App\Services\Leases\DraftLease;
 use App\Services\Leases\LockVersion;
 use App\Services\Leases\SignVersion;
+use App\Services\Properties\StorePropertyPhoto;
+use Illuminate\Http\UploadedFile;
 
 /**
  * Pessoas, imóveis e contratos fictícios, montados pelos mesmos serviços que as telas usam.
@@ -24,6 +29,8 @@ use App\Services\Leases\SignVersion;
 final class Rental
 {
     public const string PASSWORD = 'senha de teste';
+
+    public const string INVITATION_TOKEN = 'convite-de-teste';
 
     private static int $people = 0;
 
@@ -55,6 +62,25 @@ final class Rental
             'state' => 'SP',
             'postal_code' => '00000000',
         ]);
+    }
+
+    /**
+     * Uma foto desenhada na hora, do tamanho pedido.
+     */
+    public static function photo(Property $property, int $width = 800, int $height = 600): PropertyPhoto
+    {
+        return app(StorePropertyPhoto::class)->store($property, (string) UploadedFile::fake()->image('foto.jpg', $width, $height)->getContent());
+    }
+
+    /**
+     * O serviço nunca devolve o link. Aqui o token é trocado por um conhecido.
+     */
+    public static function invitation(User $landlord, string $email, string $token = self::INVITATION_TOKEN): Invitation
+    {
+        $invitation = app(InviteTenant::class)->invite(self::property($landlord), $email, self::terms());
+        $invitation->update(['token_hash' => InviteTenant::hash($token)]);
+
+        return $invitation;
     }
 
     /**
