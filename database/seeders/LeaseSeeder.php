@@ -49,6 +49,9 @@ final class LeaseSeeder extends Seeder
                 'condo_fee_cents' => 38_000,
                 'property_tax_cents' => 12_750,
                 'discount_cents' => 0,
+                'deposit_cents' => 490_000,
+                'exit_fine_rents' => 3,
+                'adjustment_index' => 'ipca',
             ]));
             foreach ([$landlord, $tenant] as $user) {
                 $this->signVersion->sign($version, $user, UserSeeder::PASSWORD, '203.0.113.10', 'Dados de demonstração');

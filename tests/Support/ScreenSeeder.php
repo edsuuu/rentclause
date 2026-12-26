@@ -13,6 +13,7 @@ use App\Services\Billing\GenerateCharges;
 use App\Services\Invitations\InviteTenant;
 use App\Services\Leases\DraftLease;
 use App\Services\Leases\LockVersion;
+use App\Services\Leases\RequestExit;
 use App\Services\Properties\StorePropertyPhoto;
 use App\Support\BusinessClock;
 use Database\Seeders\DatabaseSeeder;
@@ -38,7 +39,14 @@ final class ScreenSeeder extends Seeder
         $this->busyLandlord($busy);
 
         $both = $this->person('Otávio Lins', 'ambos@example.com');
-        $this->lease($this->create($both, 'Casa da Vila Nova'), $this->person('Davi Moura', 'pagante@example.com'), '2026-11-01', unpaid: 1);
+        $payer = $this->person('Davi Moura', 'pagante@example.com');
+        $leaving = $this->lease($this->create($both, 'Casa da Vila Nova'), $payer, '2026-11-01', unpaid: 1);
+        app(RequestExit::class)->request($leaving, BusinessClock::today()->addDays(45), false, $payer);
+        $owner = $this->person('Dora Meireles', 'dona@example.com');
+        $this->create($owner, 'Casa da Figueira');
+        $this->person('Saulo Prado', 'morador@example.com');
+        $this->person('Elisa Prado', 'avalista@example.com');
+        $this->lease($this->create($owner, 'Sala do Jardim'), $this->person('Lauro Pires', 'saindo@example.com'), '2026-10-01', unpaid: 0, terms: ['exit_fine_rents' => 3]);
         $this->lease($this->create($busy, 'Estúdio da Rua do Porto'), $both, '2026-10-01', unpaid: 1);
     }
 
@@ -116,7 +124,7 @@ final class ScreenSeeder extends Seeder
      *
      * @param  array<string, int|string>  $terms
      */
-    private function lease(Property $property, User $tenant, string $startsOn, int $unpaid, array $terms = []): void
+    private function lease(Property $property, User $tenant, string $startsOn, int $unpaid, array $terms = []): Lease
     {
         $lease = BusinessClock::at("{$startsOn} 09:00", function () use ($property, $tenant, $startsOn, $terms): Lease {
             $version = app(LockVersion::class)->lock(app(DraftLease::class)->create($property, $tenant, Rental::terms([
@@ -134,6 +142,8 @@ final class ScreenSeeder extends Seeder
             $paidOn = min($charge->due_on, BusinessClock::today())->toDateString();
             BusinessClock::at("{$paidOn} 09:30", fn () => Rental::pay($charge));
         }
+
+        return $lease;
     }
 
     /**

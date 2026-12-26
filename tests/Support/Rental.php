@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Domain\MaritalStatus;
+use App\Domain\PropertyRegime;
+use App\Domain\SignatoryRole;
 use App\Gateways\FakeGateway;
 use App\Models\Charge;
 use App\Models\Invitation;
@@ -19,6 +22,7 @@ use App\Services\Billing\StartPayment;
 use App\Services\Invitations\InviteTenant;
 use App\Services\Leases\DraftLease;
 use App\Services\Leases\LockVersion;
+use App\Services\Leases\ManageGuarantor;
 use App\Services\Leases\SignVersion;
 use App\Services\Properties\StorePropertyPhoto;
 use Illuminate\Http\UploadedFile;
@@ -84,12 +88,14 @@ final class Rental
     }
 
     /**
-     * @param  array<string, int|string>  $changes
-     * @return array<string, int|string>
+     * Com caução, dois aluguéis de depósito, a não ser que o teste diga outro valor.
+     *
+     * @param  array<string, bool|int|string>  $changes
+     * @return array<string, bool|int|string>
      */
     public static function terms(array $changes = []): array
     {
-        return [
+        $terms = [
             'starts_on' => '2027-01-01',
             'ends_on' => '2029-06-30',
             'due_day' => 5,
@@ -101,10 +107,12 @@ final class Rental
             'discount_cents' => 0,
             ...$changes,
         ];
+
+        return $terms['guarantee_type'] === 'deposit' ? ['deposit_cents' => 2 * (int) $terms['rent_cents'], ...$terms] : $terms;
     }
 
     /**
-     * @param  array<string, int|string>  $changes
+     * @param  array<string, bool|int|string>  $changes
      */
     public static function draft(array $changes = [], ?User $landlord = null, ?User $tenant = null): LeaseVersion
     {
@@ -115,7 +123,7 @@ final class Rental
     }
 
     /**
-     * @param  array<string, int|string>  $changes
+     * @param  array<string, bool|int|string>  $changes
      */
     public static function sent(array $changes = [], ?User $landlord = null, ?User $tenant = null): LeaseVersion
     {
@@ -123,7 +131,7 @@ final class Rental
     }
 
     /**
-     * @param  array<string, int|string>  $changes
+     * @param  array<string, bool|int|string>  $changes
      */
     public static function active(array $changes = [], ?User $landlord = null, ?User $tenant = null): Lease
     {
@@ -133,6 +141,32 @@ final class Rental
         self::sign($version, $lease->tenant()->firstOrFail());
 
         return $lease->refresh();
+    }
+
+    /**
+     * Rascunho com fiança em que o fiador já aceitou o convite e declarou o estado civil.
+     *
+     * @param  array<string, bool|int|string>  $changes
+     */
+    public static function guaranteed(MaritalStatus $maritalStatus = MaritalStatus::Single, ?PropertyRegime $regime = null, array $changes = []): Lease
+    {
+        $lease = self::draft(['guarantee_type' => 'guarantor', ...$changes])->lease()->firstOrFail();
+        $guarantor = self::user('Fiador de Teste');
+        app(ManageGuarantor::class)->join($lease, SignatoryRole::Guarantor, $guarantor);
+
+        return app(ManageGuarantor::class)->declare($lease, $maritalStatus, $regime, $guarantor);
+    }
+
+    /**
+     * Todos os que precisam assinar a versão, na ordem do contrato.
+     */
+    public static function signAll(LeaseVersion $version): LeaseVersion
+    {
+        foreach (array_keys($version->signatories()) as $userId) {
+            self::sign($version, User::query()->findOrFail($userId));
+        }
+
+        return $version->refresh();
     }
 
     public static function sign(LeaseVersion $version, User $user): Signature
@@ -156,7 +190,7 @@ final class Rental
     /**
      * Contrato de 1º de janeiro de 2027 com multa de 2% e juros de 1% ao mês. Vence todo dia 5.
      *
-     * @param  array<string, int|string>  $changes
+     * @param  array<string, bool|int|string>  $changes
      */
     public static function withLateFees(array $changes = [], ?User $landlord = null): Lease
     {
