@@ -8,13 +8,13 @@ Os números 42 a 48 eram do aplicativo de celular, que saiu do projeto.
 
 | Prova | Comando | Resultado |
 |---|---|---|
-| Estilo, tipos e testes, em SQLite | `composer check` | Pint certo, Larastan `[OK] No errors`, `471 passed (5494 assertions)` |
+| Estilo, tipos e testes, em SQLite | `composer check` | Pint certo, Larastan `[OK] No errors`, `491 passed (5610 assertions)` |
 | Processos simultâneos, em SQLite | `composer race` | `12 passed (38 assertions)` |
-| A mesma suíte e a corrida em PostgreSQL 18 e MySQL 8.4 | jobs `databases` do CI | PostgreSQL: `471 passed (5427 assertions)` e `12 passed`. MySQL: `471 passed (5458 assertions)` e `12 passed` |
-| Telas em Chromium, Firefox e WebKit | jobs `e2e` do CI | `140 passed` em cada motor. No Chromium, mais 105 testes de foto e a gravação do vídeo |
+| A mesma suíte e a corrida em PostgreSQL 18 e MySQL 8.4 | jobs `databases` do CI | PostgreSQL: `491 passed (5537 assertions)` e `12 passed`. MySQL: `491 passed (5574 assertions)` e `12 passed` |
+| Telas em Chromium, Firefox e WebKit | jobs `e2e` do CI | `141 passed` em cada motor. No Chromium, mais 106 testes de foto e a gravação do vídeo |
 | Instalação só pelo README | clone limpo, `composer setup`, `composer serve` | No commit `6d10327`, saída 0. Sete contas de exemplo entraram por `curl`, com resposta 200 |
 
-O CI é o fluxo `web`, corrida [51919915103](https://github.com/edsuuu/rentclause/actions/runs/51919915103), no commit `02b46e3`. Os nomes de teste abaixo se acham com `vendor/bin/pest --filter="<nome>"`, e os de navegador estão em `tests/e2e/`.
+O CI é o fluxo `web`, corrida [51925335893](https://github.com/edsuuu/rentclause/actions/runs/51925335893), no commit `0a1bed2`. Os nomes de teste abaixo se acham com `vendor/bin/pest --filter="<nome>"`, e os de navegador estão em `tests/e2e/`.
 
 ## Fio principal
 
@@ -29,7 +29,7 @@ O CI é o fluxo `web`, corrida [51919915103](https://github.com/edsuuu/rentclaus
 | Nº | Resultado | Prova |
 |---|---|---|
 | 4 | Passou | `PropertiesTest`: "a foto é regravada em JPEG", "foto falsa, de 20 MB e SVG são recusadas". No navegador, "arquivo que não é foto é recusado, mesmo com nome de foto" |
-| 5 | Passou | `InvitationsTest`: vencido, usado, cancelado, de outro e-mail e no último minuto dos sete dias. No navegador, "o link do convite não chega ao locador em nenhuma resposta" lê todo o tráfego do locador. "com ou sem conta naquele e-mail, o locador recebe a mesma resposta, sem nome nem CPF antes do aceite" e "o rascunho não troca de locatário, tenha ou não conta o outro e-mail" falham com o código antigo |
+| 5 | Passou | `InvitationsTest`: vencido, usado, cancelado, de outro e-mail e no último minuto dos sete dias; "convidar de novo manda outro link quando o anterior venceu ou não saiu, e só nesses casos". No navegador, "o link do convite não chega ao locador em nenhuma resposta" lê todo o tráfego do locador. "com ou sem conta naquele e-mail, o locador recebe a mesma resposta, sem nome nem CPF antes do aceite" e "o rascunho não troca de locatário, tenha ou não conta o outro e-mail" falham com o código antigo |
 | 6 | Passou | `ManagersTest` e `AccessMatrixTest`. No navegador, "o locador convida, a pessoa aceita, vê só o que pode e perde o acesso" |
 
 ## Contrato
@@ -38,7 +38,7 @@ O CI é o fluxo `web`, corrida [51919915103](https://github.com/edsuuu/rentclaus
 |---|---|---|
 | 7 | Passou | `VersionsTest`, "o PDF sai com os mesmos bytes nas duas vezes e com o texto da prévia" |
 | 8 | Passou | `LeaseTest`, "versão enviada trava, ganha hash e recusa edição pelo serviço"; `VersionsTest`, versão cancelada e recusada, e dois contratos em período que se cruza. A corrida repete com 20 processos |
-| 9 | Passou | `LeaseTest` e `GuarantorTest`: assinatura, e-mail não confirmado, senha errada, cônjuge do fiador. `AttacksTest`, "o locador não assina pelo locatário, nem sabendo a senha dele" |
+| 9 | Passou | `LeaseTest` e `GuarantorTest`: assinatura, e-mail não confirmado, senha errada, cônjuge do fiador. `AttacksTest`, "o locador não assina pelo locatário, nem sabendo a senha dele". `LeaseScreensTest`, "quem leu uma versão não assina a que o locador enviou depois" e o mesmo para o aditivo. No navegador, o fluxo do fiador troca o aluguel com a página do locatário aberta |
 | 10 | Passou | `VersionsTest`, "contracts:verify passa no contrato são e acusa arquivo, conteúdo e assinatura trocados". No clone limpo, `contracts:verify 1` respondeu "5 conferências, todas certas" |
 | 11 | Passou | `VersionsTest`, "aditivo é versão nova assinada, renova o prazo e não altera o hash do original" |
 | 12 | Passou | `LeaseRulesTest`, com o artigo em cada recusa, e "nenhum texto promete validade garantida". **As regras não foram conferidas por um advogado** |
@@ -55,7 +55,7 @@ O CI é o fluxo `web`, corrida [51919915103](https://github.com/edsuuu/rentclaus
 | 18 | Passou | `AmountDueTest`, "o valor do dia é o mesmo no serviço, na API e no provedor simulado" |
 | 19 | Passou | `SettlementTest`, "parcial em três pagamentos fecha no centavo" e "o parcial emitido pelo locador substitui a emissão ativa" |
 | 20 | Passou | `PaymentTest`, assinatura errada, aviso vencido e releitura que falha; `RaceTest`, "40 avisos do mesmo pagamento deixam 1 baixa e 1 recibo" |
-| 21 | Passou | `RefundTest`; `RaceTest`, "20 estornos parciais ao mesmo tempo não passam do pago" |
+| 21 | Passou | `RefundTest`; `RaceTest`, "20 estornos parciais ao mesmo tempo não passam do pago"; `EndTest`, "devolver por inteiro um mês posterior às chaves cancela a cobrança; o mês das chaves reabre" |
 | 22 | Passou | `SettlementTest`, "baixa manual guarda motivo, autor e hora" |
 | 23 | Passou | `ScreensTest`, "o recibo em PDF abre nas duas áreas"; `RaceTest`, "20 pagamentos ao mesmo tempo, do mesmo locador, dão recibos de 1 a 20" |
 | 24 | Passou | `DomainTest`, CRC16 contra exemplos conhecidos e a linha digitável; `RaceTest`, "20 aberturas da cobrança deixam uma emissão". O QR foi visto na foto, e não lido por um aplicativo de banco |
@@ -68,7 +68,7 @@ O CI é o fluxo `web`, corrida [51919915103](https://github.com/edsuuu/rentclaus
 
 | Nº | Resultado | Prova |
 |---|---|---|
-| 29 | Passou | `AdjustmentTest`: 11 meses e 29 dias, 12 meses, aviso 30 dias antes, índice negativo |
+| 29 | Passou | `AdjustmentTest`: 11 meses e 29 dias, 12 meses, aviso 30 dias antes, índice negativo. `AreasTest`, "o painel lista o fim do prazo e o reajuste que chegam em 30 dias, só dos contratos da pessoa" |
 | 30 | Passou | `VersionsTest`, aditivo de prazo, e "contrato que passou do prazo continua ocupando o imóvel"; `LeaseRulesTest`, prazo indeterminado |
 | 31 | Passou | `EndTest`. No navegador, "o locador encerra e as cobranças param, sem o locatário entrar no sistema" |
 | 32 | Passou | `EndTest` e a jornada: o acerto de R$ 2.483,82 soma os seis itens na tela dos dois lados |
@@ -124,6 +124,11 @@ O CI é o fluxo `web`, corrida [51919915103](https://github.com/edsuuu/rentclaus
 | Em Vistorias, a 320 px, o botão virava uma letra por linha | Rótulo em cima e valor embaixo em tela estreita |
 | No painel, a 320 px, a dobra do papel cobria o fim da primeira linha | A linha quebra antes da dobra |
 | Em PostgreSQL e MySQL, o teste dos exemplos da API comparava o número do registro | O teste ignora o número. A API não mudou |
+| Quem estava com o contrato aberto assinava o texto que o locador enviou depois, sem ter lido | A tela guarda o hash do texto mostrado, e a assinatura é recusada se ele mudou |
+| O envio do contrato, o cancelamento, a recusa, o envio do acerto e o aviso de saída tinham o mesmo defeito | A mesma conferência, com aviso e o texto novo na tela |
+| Convidar de novo depois do vencimento não mandava nada | Sai outro link quando o anterior venceu ou não foi entregue |
+| Devolver um mês posterior à entrega das chaves reabria a cobrança | A cobrança termina cancelada, com o motivo |
+| O README prometia aviso de fim de prazo, que não existia | O painel mostra o fim do prazo e o reajuste 30 dias antes. Por e-mail vai só o do reajuste |
 
 ## O que ninguém provou
 
