@@ -10,6 +10,7 @@ use App\Domain\GuaranteeType;
 use App\Domain\LeaseRules;
 use App\Domain\LeaseStatus;
 use App\Domain\LeaseVersionKind;
+use App\Domain\ManagerPermission;
 use App\Domain\MaritalStatus;
 use App\Domain\PropertyRegime;
 use App\Domain\RepossessionBasis;
@@ -44,6 +45,16 @@ final class Lease extends Model
         $query->where(fn (Builder $leases) => $leases
             ->where('landlord_id', $user->id)
             ->orWhere(fn (Builder $received) => $received->where('tenant_id', $user->id)->where('status', '!=', LeaseStatus::Draft)));
+    }
+
+    /**
+     * Os contratos do lado do locador: os da pessoa e os de quem deu a ela esta permissão.
+     *
+     * @param  Builder<Lease>  $query
+     */
+    public function scopeManagedBy(Builder $query, User $user, ManagerPermission $permission): void
+    {
+        $query->whereIn('landlord_id', $user->landlordIdsFor($permission));
     }
 
     public function isVisibleTo(User $user): bool
@@ -224,6 +235,14 @@ final class Lease extends Model
     public function terms(): HasMany
     {
         return $this->hasMany(LeaseTerm::class)->orderBy('starts_on');
+    }
+
+    /**
+     * @return HasMany<Inspection, $this>
+     */
+    public function inspections(): HasMany
+    {
+        return $this->hasMany(Inspection::class)->orderBy('id');
     }
 
     /**

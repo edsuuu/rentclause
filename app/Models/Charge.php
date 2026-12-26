@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Domain\ChargeStatus;
 use App\Domain\Competence;
+use App\Domain\ManagerPermission;
 use App\Domain\NoticeKind;
 use App\Support\BusinessClock;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,6 +25,16 @@ final class Charge extends Model
     public function scopeVisibleTo(Builder $query, User $user): void
     {
         $query->whereHas('lease', fn (Builder $leases) => $leases->visibleTo($user));
+    }
+
+    /**
+     * As cobranças do lado de quem recebe: o locador e o administrador com permissão de ver o financeiro.
+     *
+     * @param  Builder<Charge>  $query
+     */
+    public function scopeManagedBy(Builder $query, User $user): void
+    {
+        $query->whereHas('lease', fn (Builder $leases) => $leases->managedBy($user, ManagerPermission::Finances));
     }
 
     /**
@@ -55,6 +66,16 @@ final class Charge extends Model
     public function isOverdue(): bool
     {
         return $this->status === ChargeStatus::Open && $this->due_on->isBefore(BusinessClock::today());
+    }
+
+    public function statusLabel(): string
+    {
+        return match (true) {
+            $this->status === ChargeStatus::Paid => 'Paga',
+            $this->status === ChargeStatus::Canceled => 'Cancelada',
+            $this->isOverdue() => 'Em atraso',
+            default => 'Em aberto',
+        };
     }
 
     /**

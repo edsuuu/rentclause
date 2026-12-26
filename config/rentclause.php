@@ -30,6 +30,15 @@ return [
 
     'device_token_days' => 90,
 
+    'privacy' => [
+        // Mudou resources/views/privacy.blade.php, mude a versão: a tela Conta pede o aceite do texto novo.
+        'text_version' => '2026-12-26',
+
+        // Por quanto tempo contrato, recibo, vistoria e chamado ficam depois do fim do contrato. É o prazo para
+        // cobrar dívida escrita (Código Civil, art. 206, § 5º, I).
+        'retention_years' => 5,
+    ],
+
     /*
      * Dias que não contam para o sexto dia útil (Lei 8.245/1991, art. 42). "MM-DD" vale todo ano e
      * "AAAA-MM-DD" vale uma vez. Acrescente aqui os feriados do seu estado e da sua cidade.
