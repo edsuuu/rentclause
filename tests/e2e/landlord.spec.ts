@@ -25,7 +25,9 @@ test('cadastra o imóvel pelo teclado e envia as fotos', async ({ signIn }) => {
     await expect(landlord.getByRole('heading', { name: 'Casa do Teclado', level: 1 })).toBeVisible();
     await expect(landlord.getByText('Imóvel cadastrado. Agora envie as fotos.')).toBeVisible();
 
-    const photo = await landlord.screenshot({ type: 'jpeg' });
+    const blank = await landlord.context().newPage();
+    const photo = await blank.screenshot({ type: 'jpeg' });
+    await blank.close();
     await landlord.getByLabel('Enviar fotos').setInputFiles([
         { name: 'frente.jpg', mimeType: 'image/jpeg', buffer: photo },
         { name: 'falsa.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('isto não é uma foto') },
@@ -43,7 +45,7 @@ test('cadastra o imóvel pelo teclado e envia as fotos', async ({ signIn }) => {
 
 test('convida quem não tem conta, e a pessoa aceita pelo link do e-mail', async ({ signIn, visit }) => {
     const email = `nova.${Date.now()}@example.com`;
-    const landlord = await signIn('ambos@example.com');
+    const landlord = await signIn('ambos@example.com', undefined, 403);
     await landlord.goto('/locador/contratos/novo');
     await landlord.getByLabel('Imóvel').selectOption('Casa da Vila Nova');
     await landlord.getByLabel('E-mail do locatário').fill(email);
