@@ -1,7 +1,7 @@
 <div class="contract">
     <p class="notice"><strong>Este é um modelo.</strong> Peça a revisão de um advogado antes de assinar.</p>
 
-    <h2>Contrato de locação de imóvel residencial</h2>
+    <h2 class="sheet-title">Contrato de locação de imóvel residencial</h2>
 
     @foreach ($contract['parties'] as $party)
         <p>

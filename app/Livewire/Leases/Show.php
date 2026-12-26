@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Leases;
 
+use App\Domain\LeaseStatus;
 use App\Domain\LeaseVersionStatus;
 use App\Domain\Money;
 use App\Exceptions\LeaseException;
@@ -14,6 +15,7 @@ use App\Services\Documents\ContractPdf;
 use App\Services\Leases\ActivateLease;
 use App\Services\Leases\LockVersion;
 use App\Services\Leases\SignVersion;
+use App\Support\LeaseTimeline;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -116,6 +118,7 @@ final class Show extends Component
 
         return view('livewire.leases.show', [
             'leaseId' => $lease->id,
+            'years' => $lease->status === LeaseStatus::Active || $lease->status === LeaseStatus::Ended ? LeaseTimeline::years($lease) : [],
             'status' => $lease->status->label(),
             'version' => $version,
             'contract' => $contract,

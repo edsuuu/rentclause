@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Tenant;
 
+use App\Domain\ChargeStatus;
 use App\Domain\LeaseStatus;
 use App\Domain\Money;
 use App\Domain\PaymentRequestStatus;
@@ -11,15 +12,18 @@ use App\Exceptions\GatewayException;
 use App\Exceptions\PaymentException;
 use App\Models\Charge;
 use App\Models\ChargeItem;
+use App\Models\Invitation;
 use App\Models\Lease;
 use App\Models\PaymentRequest;
 use App\Models\User;
 use App\Services\Billing\StartPayment;
+use App\Support\BusinessClock;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Livewire\Component;
@@ -57,6 +61,48 @@ final class Dashboard extends Component
         return Charge::query()->nextForTenant($user)->with(['items', 'lease.property'])->first();
     }
 
+    private function lastPaidCharge(): ?Charge
+    {
+        return Charge::query()
+            ->where('status', ChargeStatus::Paid)
+            ->whereHas('lease', fn (Builder $leases) => $leases->where('tenant_id', Auth::id()))
+            ->with('payments')
+            ->orderByDesc('competence')
+            ->first();
+    }
+
+    private function distance(Charge $charge): string
+    {
+        $days = (int) BusinessClock::today()->diffInDays($charge->due_on);
+
+        return match (true) {
+            $days === 0 => 'hoje',
+            $days === 1 => 'amanhã',
+            $days === -1 => 'ontem',
+            $days < 0 => 'há '.abs($days).' dias',
+            default => "em {$days} dias",
+        };
+    }
+
+    /**
+     * Convites aceitos cujo contrato o locador ainda não enviou.
+     *
+     * @return array<int, array{id: int, property: string|null, landlord: string|null}>
+     */
+    private function beingPrepared(): array
+    {
+        return Invitation::query()
+            ->where('user_id', Auth::id())
+            ->whereRelation('lease', 'status', LeaseStatus::Draft)
+            ->with(['property', 'landlord'])
+            ->get()
+            ->map(fn (Invitation $invitation): array => [
+                'id' => $invitation->id,
+                'property' => $invitation->property?->name,
+                'landlord' => $invitation->landlord?->name,
+            ])->all();
+    }
+
     private function openRequest(?Charge $charge): ?PaymentRequest
     {
         return is_null($charge) ? null : PaymentRequest::query()->where('open_charge_id', $charge->id)->first();
@@ -73,6 +119,7 @@ final class Dashboard extends Component
     {
         $charge = $this->nextCharge();
         $paymentRequest = $this->openRequest($charge);
+        $lastPaid = is_null($charge) ? $this->lastPaidCharge() : null;
         $pixCode = $paymentRequest?->isUsable() === true ? $paymentRequest->pix_code : null;
 
         return view('livewire.tenant.dashboard', [
@@ -82,6 +129,7 @@ final class Dashboard extends Component
                 'due_on' => $charge->due_on->format('d/m/Y'),
                 'total' => Money::format($charge->total_cents),
                 'isOverdue' => $charge->isOverdue(),
+                'distance' => $this->distance($charge),
                 'items' => $charge->items->map(fn (ChargeItem $item): array => [
                     'description' => $item->description,
                     'amount' => Money::format($item->amount_cents),
@@ -92,12 +140,17 @@ final class Dashboard extends Component
             'isReserved' => $paymentRequest?->status === PaymentRequestStatus::Reserved,
             'isSimulated' => $paymentRequest?->provider === 'fake',
             'simulatorUrl' => is_null($pixCode) ? null : route('simulator.show', (string) $paymentRequest->provider_payment_id),
-            'leases' => Lease::query()->where('tenant_id', Auth::id())->sent()->with('property')->latest('id')->get()->map(fn (Lease $lease): array => [
+            'lastPaid' => is_null($lastPaid) ? null : [
+                'competence' => $lastPaid->competenceLabel(),
+                'total' => Money::format($lastPaid->total_cents),
+                'paid_on' => $lastPaid->payments->last()?->paid_at->setTimezone(BusinessClock::TIMEZONE)->format('d/m/Y'),
+            ],
+            'toSign' => Lease::query()->where('tenant_id', Auth::id())->where('status', LeaseStatus::AwaitingSignature)->with(['property', 'landlord'])->latest('id')->get()->map(fn (Lease $lease): array => [
                 'id' => $lease->id,
                 'property' => $lease->property?->name,
-                'status' => $lease->status->label(),
-                'needsSignature' => $lease->status === LeaseStatus::AwaitingSignature,
+                'landlord' => $lease->landlord?->name,
             ])->all(),
+            'beingPrepared' => $this->beingPrepared(),
         ]);
     }
 }
