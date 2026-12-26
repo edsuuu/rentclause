@@ -57,7 +57,7 @@ test('os exemplos da API são as respostas de verdade', function (): void {
     [$landlord, $tenant] = people();
     $lease = Rental::active(['condo_fee_cents' => 40_000], $landlord, $tenant);
     [$january, $february] = $lease->charges()->get()->all();
-    Rental::pay($january);
+    $receipt = Rental::pay($january);
 
     $signIn = signIn()->assertCreated();
     expectExample('auth-token', $signIn);
@@ -76,7 +76,7 @@ test('os exemplos da API são as respostas de verdade', function (): void {
     expectExample('error-payment', $this->postJson("/api/v1/charges/{$january->id}/payment")->assertUnprocessable());
     expectExample('error-validation', $this->postJson('/api/v1/auth/token')->assertUnprocessable());
 
-    foreach (["/api/v1/leases/{$lease->id}/pdf", '/api/v1/receipts/1/pdf'] as $path) {
+    foreach (["/api/v1/leases/{$lease->id}/pdf", "/api/v1/receipts/{$receipt->id}/pdf"] as $path) {
         $response = $this->get($path)->assertOk()->assertHeader('Content-Type', 'application/pdf');
         expect($response->getContent())->toStartWith('%PDF-');
     }

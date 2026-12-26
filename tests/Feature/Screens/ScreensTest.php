@@ -169,12 +169,12 @@ test('o recibo em PDF abre nas duas áreas', function (): void {
 
 test('o texto do recibo diz o que foi pago, item por item, e que é simulado', function (): void {
     $lease = Rental::active(['condo_fee_cents' => 40_000]);
-    Rental::pay($lease->charges()->sole());
+    $receipt = Rental::pay($lease->charges()->sole());
     $html = '';
     view()->composer('pdf.receipt', function (View $view) use (&$html): void {
         $html = json_encode($view->getData(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
     });
-    $this->actingAs($lease->tenant()->sole())->get(route('receipts.pdf', 1))->assertOk();
+    $this->actingAs($lease->tenant()->sole())->get(route('receipts.pdf', $receipt))->assertOk();
 
     expect($html)->toContain('Aluguel de janeiro de 2027')->toContain('Condomínio')->toContain('2.250,00')->toContain('"isSimulated":true');
 });
