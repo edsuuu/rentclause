@@ -28,6 +28,54 @@ jobs:
       - run: composer check
       - run: composer race
 
+  # A mesma suíte e a corrida nos bancos de produção. O SQLite do job acima não tem trava de linha.
+  databases:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { connection: pgsql, port: 5432, username: postgres }
+          - { connection: mysql, port: 3306, username: root }
+    env:
+      DB_CONNECTION: ${{ matrix.connection }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: ${{ matrix.port }}
+      DB_DATABASE: rentclause_test
+      DB_USERNAME: ${{ matrix.username }}
+    services:
+      # Bancos descartáveis, sem senha e só dentro do job.
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: rentclause_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: rentclause_test
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+        ports: ['3306:3306']
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 5s --health-retries 24
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, pdo_pgsql
+          coverage: none
+      - run: composer install --no-interaction --no-progress
+      - name: Versão do banco
+        run: php -r '$pdo = new PDO(getenv("DB_CONNECTION").":host=127.0.0.1;port=".getenv("DB_PORT").";dbname=rentclause_test", getenv("DB_USERNAME"), ""); echo $pdo->query("select version()")->fetchColumn(), PHP_EOL;'
+      - run: vendor/bin/pest --configuration=phpunit.xml
+      - if: ${{ !cancelled() }}
+        run: composer race
+
   e2e:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
