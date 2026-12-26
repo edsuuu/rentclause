@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 return [
+    'uploaded' => 'O envio de :attribute falhou. Use JPEG, PNG ou WebP de até 10 MB.',
     'required' => 'Preencha :attribute.',
     'accepted' => 'Marque :attribute.',
     'string' => 'O campo :attribute precisa ser texto.',
@@ -19,7 +20,10 @@ return [
     'before_or_equal' => 'Confira :attribute: precisa ser até :date.',
     'between' => ['numeric' => 'O campo :attribute precisa ficar entre :min e :max.'],
     'min' => ['string' => 'O campo :attribute precisa de pelo menos :min caracteres.'],
-    'max' => ['string' => 'O campo :attribute aceita até :max caracteres.'],
+    'file' => 'Escolha um arquivo.',
+    'size' => ['string' => 'O campo :attribute precisa de :size caracteres.'],
+    'regex' => 'Confira :attribute.',
+    'max' => ['file' => 'A foto passa de 10 MB. Envie uma menor.', 'string' => 'O campo :attribute aceita até :max caracteres.'],
 
     'attributes' => [
         'name' => 'o nome',
@@ -29,6 +33,16 @@ return [
         'accepted' => 'o aceite',
         'device_name' => 'o nome do aparelho',
         'platform' => 'o sistema do aparelho',
+        'uploads' => 'a foto',
+        'uploads.0' => 'a foto',
+        'propertyName' => 'o apelido do imóvel',
+        'street' => 'a rua',
+        'streetNumber' => 'o número',
+        'complement' => 'o complemento',
+        'district' => 'o bairro',
+        'city' => 'a cidade',
+        'state' => 'o estado',
+        'postalCode' => 'o CEP',
         'propertyId' => 'o imóvel',
         'tenantEmail' => 'o e-mail do locatário',
         'startsOn' => 'o começo',
