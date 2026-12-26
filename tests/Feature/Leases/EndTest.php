@@ -321,3 +321,24 @@ test('Pix de mês posterior pago no banco antes das chaves, com o aviso depois, 
     app(PaymentSync::class)->syncProviderPayment($paymentId);
     expect(itemsOf(settle($lease->refresh()))['Pago por mês posterior à entrega das chaves'] ?? 0)->toBe(-185_000);
 });
+
+test('pagamento que quita o mês posterior no meio do encerramento não derruba o encerramento', function (): void {
+    $lease = Rental::active(['guarantee_type' => 'none']);
+    $landlord = $lease->landlord()->sole();
+    BusinessClock::fix('2027-03-20 10:00');
+    $this->artisan('charges:generate')->assertSuccessful();
+    $march = $lease->charges()->where('competence', '2027-03')->sole();
+    $isPaid = false;
+    Charge::retrieved(function (Charge $charge) use ($march, $landlord, &$isPaid): void {
+        if ($isPaid || $charge->id !== $march->id) {
+            return;
+        }
+
+        $isPaid = true;
+        app(RecordManualPayment::class)->record($march, 185_000, BusinessClock::today(), 'Dinheiro', $landlord);
+    });
+
+    endLease($lease, EndReason::MutualAgreement, '2027-02-28');
+    expect($march->refresh()->status)->toBe(ChargeStatus::Paid)
+        ->and(itemsOf(settle($lease->refresh()))['Pago por mês posterior à entrega das chaves'] ?? 0)->toBe(-185_000);
+});

@@ -17,6 +17,7 @@ use App\Domain\NoticeKind;
 use App\Domain\RepossessionBasis;
 use App\Domain\SettlementStatus;
 use App\Exceptions\LeaseException;
+use App\Models\Charge;
 use App\Models\Lease;
 use App\Models\User;
 use App\Services\Access\AuditLog;
@@ -120,6 +121,10 @@ final class EndLease
             ->where('competence', '>', Competence::fromDate($keysReturnedOn)->toString())
             ->get();
         foreach ($charges as $charge) {
+            if (Charge::claim($charge->id)->status !== ChargeStatus::Open) {
+                continue;
+            }
+
             $this->cancelCharge->cancel($charge, "Chaves entregues em {$keysReturnedOn->format('d/m/Y')}", $author);
         }
     }
