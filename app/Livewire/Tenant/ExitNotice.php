@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Tenant;
 
+use App\Domain\ContentHash;
 use App\Domain\LeaseStatus;
 use App\Domain\Money;
 use App\Exceptions\LeaseException;
@@ -18,6 +19,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use JsonException;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -30,6 +32,10 @@ final class ExitNotice extends Component
     public string $leavesOn = '';
 
     public bool $isJobTransfer = false;
+
+    /** De onde saiu o custo que está na tela: o dia, o prazo e os valores. Se mudarem, o aviso não vale. */
+    #[Locked]
+    public string $contentSha256 = '';
 
     public function mount(): void
     {
@@ -50,9 +56,14 @@ final class ExitNotice extends Component
 
         /** @var User $user */
         $user = Auth::user();
+        $lease = $this->lease() ?? abort(404);
 
         try {
-            $requestExit->request($this->lease() ?? abort(404), CarbonImmutable::parse($this->leavesOn), $this->isJobTransfer, $user);
+            if ($this->fingerprint($lease) !== $this->contentSha256) {
+                throw new LeaseException('O custo da saída mudou. Confira de novo antes de avisar.');
+            }
+
+            $requestExit->request($lease, CarbonImmutable::parse($this->leavesOn), $this->isJobTransfer, $user);
         } catch (LeaseException $exception) {
             $this->addError('exit', $exception->getMessage());
         }
@@ -78,6 +89,14 @@ final class ExitNotice extends Component
     private function lease(): ?Lease
     {
         return $this->leases()->firstWhere('id', (int) $this->leaseId);
+    }
+
+    /**
+     * @throws JsonException
+     */
+    private function fingerprint(Lease $lease): string
+    {
+        return ContentHash::of([BusinessClock::today()->toDateString(), $lease->ends_on->toDateString(), $lease->terms->toArray()]);
     }
 
     /**
@@ -131,6 +150,7 @@ final class ExitNotice extends Component
         $leases = $this->leases();
         $lease = $leases->firstWhere('id', (int) $this->leaseId);
         $sent = $this->sent($lease?->openExitRequest);
+        $this->contentSha256 = is_null($lease) ? '' : $this->fingerprint($lease);
 
         return view('livewire.tenant.exit-notice', [
             'leases' => $leases->mapWithKeys(fn (Lease $option): array => [$option->id => $option->property?->name])->all(),

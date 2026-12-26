@@ -156,7 +156,7 @@ final class LifecycleSeeder extends Seeder
 
     private function sign(LeaseVersion $version, User $user): void
     {
-        $this->signVersion->sign($version, $user, UserSeeder::PASSWORD, '203.0.113.10', 'Dados de demonstração');
+        $this->signVersion->sign($version, (string) $version->content_sha256, $user, UserSeeder::PASSWORD, '203.0.113.10', 'Dados de demonstração');
     }
 
     /**

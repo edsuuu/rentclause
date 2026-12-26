@@ -6,6 +6,7 @@ namespace App\Livewire\Leases;
 
 use App\Domain\AdjustmentIndex;
 use App\Domain\AuditAction;
+use App\Domain\ContentHash;
 use App\Domain\GuaranteeType;
 use App\Domain\LeaseRules;
 use App\Domain\LeaseStatus;
@@ -50,6 +51,10 @@ final class Show extends Component
     #[Locked]
     public ?int $number = null;
 
+    /** O texto que está na tela da pessoa. Se ele mudar, nenhum botão desta página vale. */
+    #[Locked]
+    public string $contentSha256 = '';
+
     public string $password = '';
 
     public bool $accepted = false;
@@ -67,13 +72,16 @@ final class Show extends Component
         $this->version($lease);
     }
 
+    /**
+     * @throws JsonException
+     */
     public function send(LockVersion $lockVersion, AuditLog $auditLog): void
     {
         $lease = $this->lease();
-        $version = $this->version($lease);
-        Gate::authorize($version->kind === LeaseVersionKind::Addendum ? 'manageActive' : 'update', $lease);
 
         try {
+            $version = $this->shownVersion($lease);
+            Gate::authorize($version->kind === LeaseVersionKind::Addendum ? 'manageActive' : 'update', $lease);
             $lockVersion->lock($version);
             $auditLog->add($this->user(), AuditAction::LeaseSent, $lease->id, $lease->landlord_id);
         } catch (LeaseException $exception) {
@@ -92,7 +100,7 @@ final class Show extends Component
         );
 
         try {
-            $signVersion->sign($this->version($this->lease()), $this->user(), $this->password, (string) request()->ip(), (string) request()->userAgent());
+            $signVersion->sign($this->version($this->lease()), $this->contentSha256, $this->user(), $this->password, (string) request()->ip(), (string) request()->userAgent());
         } catch (LeaseException $exception) {
             $this->addError('signature', $exception->getMessage());
         } finally {
@@ -103,7 +111,7 @@ final class Show extends Component
     public function activate(ActivateLease $activateLease): void
     {
         try {
-            $activateLease->activate($this->version($this->lease()));
+            $activateLease->activate($this->shownVersion($this->lease()));
         } catch (LeaseException $exception) {
             $this->addError('lease', $exception->getMessage());
         } catch (Throwable $exception) {
@@ -121,7 +129,7 @@ final class Show extends Component
     public function cancel(CancelVersion $cancelVersion): void
     {
         try {
-            $cancelVersion->cancel($this->version($this->lease()), $this->reason, $this->user());
+            $cancelVersion->cancel($this->shownVersion($this->lease()), $this->reason, $this->user());
         } catch (LeaseException $exception) {
             $this->addError('reason', $exception->getMessage());
 
@@ -140,7 +148,7 @@ final class Show extends Component
         $lease = $this->lease();
 
         try {
-            $declineVersion->decline($this->version($lease), $this->reason, $this->user());
+            $declineVersion->decline($this->shownVersion($lease), $this->reason, $this->user());
         } catch (LeaseException $exception) {
             $this->addError('reason', $exception->getMessage());
 
@@ -152,10 +160,13 @@ final class Show extends Component
     }
 
     /**
-     * O texto do rascunho muda com o fiador; ouvir o evento basta para a tela se refazer.
+     * O texto do rascunho muda com o fiador. Foi o próprio locador que mexeu, então a tela se refaz sem alarme.
      */
     #[On('guarantor-changed')]
-    public function refreshDraft(): void {}
+    public function refreshDraft(): void
+    {
+        $this->reset('contentSha256');
+    }
 
     private function lease(): Lease
     {
@@ -178,6 +189,46 @@ final class Show extends Component
         abort_unless($this->canRead($lease, $version), 404);
 
         return $version;
+    }
+
+    /**
+     * A versão que a pessoa leu. Entre abrir a página e clicar, o locador pode ter cancelado e enviado outra.
+     *
+     * @throws LeaseException
+     * @throws JsonException
+     */
+    private function shownVersion(Lease $lease): LeaseVersion
+    {
+        $version = $this->version($lease);
+        if ($this->fingerprint($version) !== $this->contentSha256) {
+            throw new LeaseException('O contrato mudou. Leia de novo antes de continuar.');
+        }
+
+        return $version;
+    }
+
+    /**
+     * Rascunho ainda não tem hash gravado: vale o do texto como está.
+     */
+    private function fingerprint(LeaseVersion $version): string
+    {
+        return $version->content_sha256 ?? ContentHash::ofJson($version->content);
+    }
+
+    /**
+     * Qualquer resposta desenha o texto de agora, até a de senha errada. Se ele não é o que a pessoa tinha lido, o
+     * aviso aparece e o aceite se desmarca, senão o segundo clique assinaria sem ela perceber.
+     */
+    private function markShown(LeaseVersion $version, bool $canSign): void
+    {
+        $fingerprint = $this->fingerprint($version);
+        if (! in_array($this->contentSha256, ['', $fingerprint], true)) {
+            $this->reset('accepted');
+            $this->resetErrorBag();
+            $this->addError($canSign ? 'signature' : 'lease', 'O contrato mudou. Leia de novo antes de '.($canSign ? 'assinar.' : 'continuar.'));
+        }
+
+        $this->contentSha256 = $fingerprint;
     }
 
     /**
@@ -313,6 +364,7 @@ final class Show extends Component
         $isActivated = in_array($lease->status, [LeaseStatus::Active, LeaseStatus::Ended], true);
         $canSign = $isAwaiting && ! $hasSigned && array_key_exists((int) Auth::id(), $version->signatories());
         $showsMoney = $isActivated && $area !== 'guarantor' && is_null($this->number);
+        $this->markShown($version, $canSign);
 
         return view('livewire.leases.show', [
             'lease' => $lease,

@@ -9,16 +9,25 @@ use App\Domain\MaritalStatus;
 use App\Domain\PropertyRegime;
 use App\Domain\SettlementStatus;
 use App\Domain\SignatoryRole;
+use App\Exceptions\LeaseException;
 use App\Livewire\Guarantor;
 use App\Livewire\Landlord;
 use App\Livewire\Leases\Show;
 use App\Livewire\Tenant;
+use App\Models\ExitRequest;
 use App\Models\Invitation;
 use App\Models\Lease;
+use App\Models\LeaseVersion;
+use App\Models\Signature;
+use App\Services\Leases\ApplyAdjustment;
+use App\Services\Leases\CancelVersion;
+use App\Services\Leases\DraftAddendum;
+use App\Services\Leases\DraftLease;
 use App\Services\Leases\EndLease;
 use App\Services\Leases\LockVersion;
 use App\Services\Leases\ManageGuarantor;
 use App\Services\Leases\SendSettlement;
+use App\Services\Leases\SignVersion;
 use App\Support\BusinessClock;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -197,4 +206,110 @@ test('aceitar pela tela vale para a conta que estava aberta', function (): void 
 
     Livewire::actingAs($lease->tenant()->sole())->test(Tenant\Leases\Settlement::class, ['lease' => $lease])->call('accept')->assertHasNoErrors();
     expect($lease->settlement()->sole()->status)->toBe(SettlementStatus::Accepted);
+});
+
+/**
+ * O locador cancela o que estava enviado, muda o aluguel para R$ 9.999,00 e envia a versão nova.
+ */
+function replaceSent(Lease $lease): LeaseVersion
+{
+    app(CancelVersion::class)->cancel($lease->latestVersion()->sole(), 'Valor errado', $lease->landlord()->sole());
+
+    return app(LockVersion::class)->lock(changeRent($lease));
+}
+
+function changeRent(Lease $lease): LeaseVersion
+{
+    return app(DraftLease::class)->update($lease->latestVersion()->sole(), $lease->property()->sole(), $lease->tenant()->sole(), Rental::terms(['rent_cents' => 999_900]));
+}
+
+test('quem leu uma versão não assina a que o locador enviou depois', function (string $password, bool $accepted): void {
+    $lease = Rental::sent()->lease()->sole();
+    $screen = Livewire::actingAs($lease->tenant()->sole())->test(Show::class, ['lease' => $lease])
+        ->assertSee('R$ 1.850,00')->set('password', $password)->set('accepted', $accepted);
+    $version = replaceSent($lease);
+
+    $screen->call('sign')
+        ->assertSee('O contrato mudou. Leia de novo antes de assinar.')->assertSee('R$ 9.999,00')
+        ->assertSet('accepted', false);
+    expect(Signature::query()->count())->toBe(0);
+
+    $screen->set('password', Rental::PASSWORD)->call('sign')->assertHasErrors('accepted');
+    $screen->set('password', Rental::PASSWORD)->set('accepted', true)->call('sign')->assertHasNoErrors();
+    expect(Signature::query()->sole()->content_sha256)->toBe($version->content_sha256);
+})->with(['tudo certo' => [Rental::PASSWORD, true], 'senha errada' => ['errada', true], 'sem marcar o aceite' => [Rental::PASSWORD, false]]);
+
+test('quem leu um aditivo não assina o que o locador enviou depois', function (): void {
+    $lease = Rental::active();
+    $send = fn (int $rentCents): LeaseVersion => app(LockVersion::class)->lock(app(DraftAddendum::class)->create($lease, [
+        'amounts' => ['starts_on' => '2027-02-01', 'rent_cents' => $rentCents, 'condo_fee_cents' => 0, 'property_tax_cents' => 0, 'discount_cents' => 0],
+    ]));
+    $read = $send(190_000);
+    $screen = Livewire::actingAs($lease->tenant()->sole())->test(Show::class, ['lease' => $lease, 'number' => 2])
+        ->assertSee('R$ 1.900,00')->set('password', Rental::PASSWORD)->set('accepted', true);
+    app(CancelVersion::class)->cancel($read, 'Valor errado', $lease->landlord()->sole());
+    $current = $send(999_900);
+
+    $screen->call('sign')->assertHasErrors('signature')->assertSee('Envio cancelado')->assertDontSee('R$ 9.999,00');
+    expect($read->signatures()->count() + $current->signatures()->count())->toBe(0)
+        ->and(fn () => app(SignVersion::class)->sign($current, (string) $read->content_sha256, $lease->tenant()->sole(), Rental::PASSWORD, '203.0.113.7', ''))->toThrow(LeaseException::class, 'O contrato mudou')
+        ->and($current->signatures()->count())->toBe(0);
+});
+
+test('a prévia que mudou em outra aba não é enviada', function (): void {
+    $lease = Rental::draft()->lease()->sole();
+    $screen = Livewire::actingAs($lease->landlord()->sole())->test(Show::class, ['lease' => $lease])->assertSee('R$ 1.850,00');
+    changeRent($lease);
+
+    $screen->call('send')->assertHasErrors('lease')->assertSee('O contrato mudou. Leia de novo antes de continuar.')->assertSee('R$ 9.999,00');
+    expect($lease->latestVersion()->sole()->status)->toBe(LeaseVersionStatus::Draft);
+
+    $screen->call('send')->assertHasNoErrors();
+    expect($lease->latestVersion()->sole()->status)->toBe(LeaseVersionStatus::AwaitingSignature);
+});
+
+test('a declaração do fiador muda a prévia aberta, e o painel do próprio locador não vira alarme', function (): void {
+    $lease = Rental::guaranteed(MaritalStatus::Married, PropertyRegime::PartialCommunity);
+    $screen = Livewire::actingAs($lease->landlord()->sole())->test(Show::class, ['lease' => $lease]);
+    app(ManageGuarantor::class)->waiveSpouse($lease);
+    $screen->dispatch('guarantor-changed')->assertHasNoErrors()->assertSee('não autorizou esta fiança');
+
+    app(ManageGuarantor::class)->declare($lease, MaritalStatus::Single, null, $lease->guarantor()->sole());
+    $screen->call('send')->assertHasErrors('lease');
+    expect($lease->refresh()->status)->toBe(LeaseStatus::Draft);
+});
+
+test('cancelar e recusar valem só para a versão que estava na tela', function (string $role, string $action): void {
+    $lease = Rental::sent()->lease()->sole();
+    $screen = Livewire::actingAs($lease->{$role}()->sole())->test(Show::class, ['lease' => $lease])->set('reason', 'Não é o combinado');
+    $version = replaceSent($lease);
+
+    $screen->call($action)->assertNoRedirect()->assertSee('O contrato mudou');
+    expect($version->refresh()->status)->toBe(LeaseVersionStatus::AwaitingSignature);
+})->with([['landlord', 'cancel'], ['tenant', 'decline']]);
+
+test('o acerto não sai com uma conta que o locador não viu', function (): void {
+    $lease = Rental::active();
+    app(EndLease::class)->end($lease, EndReason::MutualAgreement, BusinessClock::today(), $lease->landlord()->sole());
+    $screen = Livewire::actingAs($lease->landlord()->sole())->test(Landlord\Leases\Settlement::class, ['lease' => $lease->refresh()])->set('deposit', '3.752,40');
+    Rental::pay($lease->charges()->sole());
+
+    $screen->call('send')->assertHasErrors('settlement')->assertSee('A conta mudou');
+    expect($lease->settlement()->sole()->status)->toBe(SettlementStatus::Open);
+
+    $screen->call('send')->assertHasNoErrors();
+    expect($lease->settlement()->sole()->status)->toBe(SettlementStatus::Unanswered);
+});
+
+test('o aviso de saída não guarda um custo que o locatário não viu', function (): void {
+    $lease = Rental::active(['exit_fine_rents' => 3, 'adjustment_index' => 'ipca']);
+    BusinessClock::fix('2028-01-05 10:00');
+    $screen = Livewire::actingAs($lease->tenant()->sole())->test(Tenant\ExitNotice::class)->set('leavesOn', '2028-09-30')->assertSee('R$ 1.661,34');
+    app(ApplyAdjustment::class)->apply($lease, 1_000, BusinessClock::today(), $lease->landlord()->sole());
+
+    $screen->call('save')->assertHasErrors('exit')->assertSee('R$ 1.827,48');
+    expect(ExitRequest::query()->count())->toBe(0);
+
+    $screen->call('save')->assertHasNoErrors();
+    expect(ExitRequest::query()->sole()->fine_cents)->toBe(182_748);
 });

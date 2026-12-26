@@ -44,13 +44,15 @@ final class LeaseController
     }
 
     /**
+     * O número diz qual texto a pessoa leu: versão enviada não muda, e a corrigida ganha outro número.
+     *
      * @throws LeaseException
      * @throws JsonException
      */
     public function sign(SignVersionRequest $request, #[CurrentUser] User $user, Lease $lease, int $number, SignVersion $signVersion): JsonResponse
     {
         $version = $lease->versions()->where('number', $number)->firstOrFail();
-        $signVersion->sign($version, $user, $request->validated('password'), (string) $request->ip(), (string) $request->userAgent());
+        $signVersion->sign($version, (string) $version->content_sha256, $user, $request->validated('password'), (string) $request->ip(), (string) $request->userAgent());
 
         return (new LeaseResource($lease->refresh()->load(self::RELATIONS)))->response()->setStatusCode(201);
     }

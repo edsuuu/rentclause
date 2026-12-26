@@ -208,7 +208,7 @@ final class Rental
 
     public static function sign(LeaseVersion $version, User $user): Signature
     {
-        return app(SignVersion::class)->sign($version, $user, self::PASSWORD, '203.0.113.7', 'Navegador de teste');
+        return app(SignVersion::class)->sign($version, (string) $version->content_sha256, $user, self::PASSWORD, '203.0.113.7', 'Navegador de teste');
     }
 
     /**

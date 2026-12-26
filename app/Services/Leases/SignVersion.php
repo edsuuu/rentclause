@@ -29,11 +29,17 @@ final class SignVersion
      * Grava a assinatura e, com a última, ativa o contrato. As duas coisas ficam em transações
      * separadas: se o PDF falhar, a assinatura não se perde e a ativação pode ser repetida.
      *
+     * @param  string  $contentSha256  o hash do texto que a pessoa leu: se o locador enviou outro, a assinatura não vale
+     *
      * @throws LeaseException
      * @throws JsonException
      */
-    public function sign(LeaseVersion $version, User $user, #[SensitiveParameter] string $password, string $ip, string $userAgent): Signature
+    public function sign(LeaseVersion $version, string $contentSha256, User $user, #[SensitiveParameter] string $password, string $ip, string $userAgent): Signature
     {
+        if ($version->content_sha256 !== $contentSha256) {
+            throw new LeaseException('O contrato mudou. Leia de novo antes de assinar.');
+        }
+
         $role = $version->signatories()[$user->id] ?? null;
         if (is_null($role) || $version->status !== LeaseVersionStatus::AwaitingSignature) {
             throw new LeaseException('Este contrato não está esperando a sua assinatura.');

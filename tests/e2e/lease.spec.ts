@@ -3,7 +3,7 @@ import { Flow } from './support/flow';
 import { Mailbox } from './support/mailbox';
 import { ScreenMatrix } from './support/matrix';
 import { Screens } from './support/screens';
-import { expect, test } from './support/test';
+import { expect, PASSWORD, test } from './support/test';
 
 for (const screen of Screens.group('lease')) {
     test(`contrato, tela ${screen.name}`, async ({ openScreen }) => {
@@ -12,7 +12,7 @@ for (const screen of Screens.group('lease')) {
     });
 }
 
-test('fiador casado: convite, aviso do cônjuge, recusa com motivo e contrato ativo com as três assinaturas', async ({ signIn }) => {
+test('fiador casado: convite, aviso do cônjuge, recusa com motivo, texto trocado e contrato ativo com as três assinaturas', async ({ signIn }) => {
     const property = 'Casa da Figueira';
     const landlord = await signIn('dona@example.com');
     await landlord.goto('/locador/contratos/novo');
@@ -55,10 +55,26 @@ test('fiador casado: convite, aviso do cônjuge, recusa com motivo e contrato at
     await landlord.getByRole('link', { name: /versão 1/ }).click();
     await expect(landlord.getByTestId('closing')).toContainText('O endereço está errado');
     await Flow.openLease(landlord, property);
-    await landlord.getByRole('button', { name: 'Enviar para assinatura' }).click();
-    await Flow.sign(landlord);
+    await Flow.send(landlord);
 
     await Flow.openToSign(tenant, property);
+    await expect(tenant.getByRole('article')).toContainText('R$ 1.500,00');
+    await landlord.getByText('Cancelar este envio').click();
+    await landlord.getByLabel('Motivo').fill('Aluguel errado');
+    await landlord.getByRole('button', { name: 'Cancelar envio' }).click();
+    await landlord.getByRole('link', { name: 'Editar rascunho' }).click();
+    await landlord.getByLabel('Aluguel por mês').fill('9.999,00');
+    await landlord.getByRole('button', { name: 'Salvar rascunho' }).click();
+    await Flow.send(landlord);
+    await Flow.sign(landlord);
+
+    await tenant.getByLabel('Repita a sua senha').fill(PASSWORD);
+    await tenant.getByLabel('Li o contrato e aceito assinar eletronicamente.').check();
+    await tenant.getByRole('button', { name: 'Assinar contrato' }).click();
+    await expect(tenant.getByRole('alert')).toHaveText('O contrato mudou. Leia de novo antes de assinar.');
+    await expect(tenant.getByRole('article')).toContainText('R$ 9.999,00');
+    await expect(tenant.getByLabel('Li o contrato e aceito assinar eletronicamente.')).not.toBeChecked();
+    await expect(tenant.getByTestId('signature')).toHaveCount(1);
     await Flow.sign(tenant);
     await openPaper(guarantor, '/fiador/contratos', property);
     await Flow.sign(guarantor);

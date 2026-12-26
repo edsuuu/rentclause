@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire\Landlord\Leases;
 
+use App\Domain\ContentHash;
 use App\Domain\Money;
 use App\Domain\Settlement as SettlementStatement;
 use App\Domain\SettlementStatus;
@@ -28,6 +29,10 @@ final class Settlement extends Component
 
     #[Locked]
     public int $leaseId;
+
+    /** A conta que está na tela, sem o que o locador digita. Se ela mudar, o envio não vale. */
+    #[Locked]
+    public string $contentSha256 = '';
 
     public string $repairs = '';
 
@@ -64,9 +69,14 @@ final class Settlement extends Component
 
         /** @var User $user */
         $user = Auth::user();
+        $lease = $this->lease();
 
         try {
-            $sendSettlement->send($this->lease(), (int) Money::parse($this->repairs), $this->repairsNote, (int) Money::parse($this->deposit), $user);
+            if ($this->fingerprint($lease, $sendSettlement) !== $this->contentSha256) {
+                throw new LeaseException('A conta mudou. Confira de novo antes de enviar.');
+            }
+
+            $sendSettlement->send($lease, (int) Money::parse($this->repairs), $this->repairsNote, (int) Money::parse($this->deposit), $user);
         } catch (LeaseException $exception) {
             $this->addError('settlement', $exception->getMessage());
 
@@ -86,6 +96,15 @@ final class Settlement extends Component
     }
 
     /**
+     * @throws LeaseException
+     * @throws JsonException
+     */
+    private function fingerprint(Lease $lease, SendSettlement $sendSettlement): string
+    {
+        return ContentHash::of($sendSettlement->content($lease, 0, '', 0));
+    }
+
+    /**
      * @throws JsonException
      */
     public function render(SendSettlement $sendSettlement): View
@@ -94,6 +113,7 @@ final class Settlement extends Component
         $settlement = $lease->settlement()->firstOrFail();
         $isAccepted = $settlement->status === SettlementStatus::Accepted;
         $originalDepositCents = $sendSettlement->originalDepositCents($lease);
+        $this->contentSha256 = $this->fingerprint($lease, $sendSettlement);
 
         return view('livewire.landlord.leases.settlement', [
             'term' => $isAccepted ? $settlement->statement() : $sendSettlement->content(
