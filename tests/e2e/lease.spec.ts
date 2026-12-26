@@ -117,7 +117,7 @@ async function openLease(page: Page, property: string): Promise<void> {
 
 async function openPaper(page: Page, path: string, property: string): Promise<void> {
     await page.goto(path);
-    await page.getByRole('link', { name: `Ler e assinar: ${property}` }).click();
+    await page.getByRole('listitem').filter({ hasText: property }).getByRole('link', { name: 'Ler e assinar' }).click();
     await expect(page.getByTestId('content-hash')).toBeVisible();
 }
 
