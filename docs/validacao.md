@@ -14,7 +14,7 @@ Os números 42 a 48 eram do aplicativo de celular, que saiu do projeto.
 | Telas em Chromium, Firefox e WebKit | jobs `e2e` do CI | `141 passed` em cada motor. No Chromium, mais 106 testes de foto e a gravação do vídeo |
 | Instalação só pelo README | clone limpo, `composer setup`, `composer serve` | No commit `6d10327`, saída 0. Sete contas de exemplo entraram por `curl`, com resposta 200 |
 
-O CI é o fluxo `web`, corrida [51925335893](https://github.com/edsuuu/rentclause/actions/runs/51925335893), no commit `0a1bed2`. Os nomes de teste abaixo se acham com `vendor/bin/pest --filter="<nome>"`, e os de navegador estão em `tests/e2e/`.
+O CI é o fluxo `web`, corrida [51925335893](https://github.com/edsuuu/rentclause/actions/runs/51925335893), no commit `0a1bed2`. O commit que passou os gatilhos para a `main` e os pull requests veio depois, soma um teste (`492 passed (5613 assertions)`, no Mac) e **não rodou no Actions**: `work/web` deixou de disparar o fluxo. Os nomes de teste abaixo se acham com `vendor/bin/pest --filter="<nome>"`, e os de navegador estão em `tests/e2e/`.
 
 ## Fio principal
 

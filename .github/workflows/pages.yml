@@ -1,7 +1,10 @@
-# Publica site/ no GitHub Pages. Só roda quando o dono manda (docs/owner-runbook.md).
+# Publica site/ no GitHub Pages, quando a página muda na main ou alguém manda. Precisa do Pages ligado (docs/owner-runbook.md).
 name: pages
 
 on:
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:

@@ -128,11 +128,18 @@ test('o Composer entende os próprios scripts', function (): void {
     expect(preg_match('/(&&|\|\||;) @/', repositoryFile('composer.json')))->toBe(0);
 });
 
-test('a página só é publicada quando alguém manda, e os dois passos são separados', function (): void {
+test('o CI roda na main e em todo pull request, e não cancela uma corrida da main', function (): void {
+    expect(repositoryFile('.github/workflows/web.yml'))
+        ->toMatch('/^on:\n  push:\n    branches: \[main\]\n  pull_request:\n\npermissions:\n  contents: read\n/m')
+        ->toContain("  cancel-in-progress: \${{ github.event_name == 'pull_request' }}")
+        ->not->toContain('work/web', 'secrets.');
+});
+
+test('a página só é publicada pela main, quando site/ muda ou alguém manda, e os dois passos são separados', function (): void {
     $pages = repositoryFile('.github/workflows/pages.yml');
     [$build, $deploy] = explode("\n  deploy:\n", $pages);
 
-    expect($pages)->toMatch('/^on:\n  workflow_dispatch:\n\n/m')->not->toMatch('/^  (push|pull_request|schedule|workflow_run|release):/m')
+    expect($pages)->toContain("\non:\n  push:\n    branches: [main]\n    paths: ['site/**', '.github/workflows/pages.yml']\n  workflow_dispatch:\n\n")->not->toMatch('/^  (pull_request|schedule|workflow_run|release):/m')
         ->and($build)->toContain('actions/upload-pages-artifact@')->not->toContain('actions/deploy-pages')
         ->and($deploy)->toContain('actions/deploy-pages@', '    needs: build')->not->toContain('actions/upload-pages-artifact');
 });

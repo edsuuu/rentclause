@@ -27,19 +27,17 @@ O repositório é público por decisão do dono, de 26/12/2026. O histórico foi
    git log --all --format='%an <%ae>' | sort -u
    ```
 
-2. Junte `work/web` na `main`, que é o que as pessoas vão ver e clonar.
-3. Ligue **Settings, Advanced Security, Private vulnerability reporting**. `SECURITY.md` conta com isso.
+2. Em **Settings, Pages, Source**, escolha **GitHub Actions**. Faça isto antes de juntar: a junção já tenta publicar a página, e sem o Pages ligado o fluxo `pages` falha.
+3. Junte `work/web` na `main`, que é o que as pessoas vão ver e clonar. O fluxo `web` roda as provas na `main` e em cada pull request, e não mais em `work/web`.
+4. Ligue **Settings, Advanced Security, Private vulnerability reporting**. `SECURITY.md` conta com isso.
 
 ## 3. Publicar a página
 
-`.github/workflows/pages.yml` está pronto e nunca rodou. Ele só roda se você mandar.
+`.github/workflows/pages.yml` publica `site/` sozinho quando a pasta, ou o próprio arquivo, muda na `main`. Ele nunca rodou. Para publicar sem mudar nada, com o arquivo já na `main`:
 
-1. Em **Settings, Pages, Source**, escolha **GitHub Actions**.
-2. Rode, com o arquivo já na `main`:
-
-   ```sh
-   gh workflow run pages.yml -R edsuuu/rentclause
-   ```
+```sh
+gh workflow run pages.yml -R edsuuu/rentclause
+```
 
 ## 4. Testar o Asaas de verdade
 

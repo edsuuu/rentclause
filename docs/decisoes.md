@@ -69,3 +69,5 @@ O dono cortou os aplicativos de Android e iOS. O que falta do plano foi redividi
 | Convidar de novo o mesmo e-mail | Reenviar sempre; reenviar se o link não está valendo | Só se venceu ou se o e-mail não saiu. Reenviar sempre mataria um link bom |
 | Devolver mês posterior às chaves | Reabrir a cobrança; cancelar | Cancelar quando não sobra dinheiro nela. Devolvida em parte, continua como estava, e o resto volta no acerto. Reabrir cobraria um mês que ninguém usou |
 | Fim do prazo e reajuste no painel | Aviso novo por e-mail; só no painel | No painel, 30 dias antes, com a conta de `QueueDeadlines`. O e-mail continua só para o reajuste |
+| Quando o CI roda | A cada envio de `work/web`; na `main` e em pull request | Na `main` e em pull request, que é por onde entra código num repositório público. O CI não usa segredo e só lê o código. Corrida velha só é cancelada em pull request |
+| Quando a página é publicada | Só à mão; quando `site/` muda na `main` | Quando `site/` ou o próprio fluxo muda na `main`, e também à mão |

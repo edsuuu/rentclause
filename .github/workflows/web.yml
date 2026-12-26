@@ -1,16 +1,18 @@
-# Provas da branch de trabalho. O teste de navegador só roda aqui, nunca na máquina de quem desenvolve.
+# Provas da main e de cada pull request. O teste de navegador só roda aqui, nunca na máquina de quem desenvolve.
 name: web
 
 on:
   push:
-    branches: [work/web]
+    branches: [main]
+  pull_request:
 
 permissions:
   contents: read
 
 concurrency:
   group: web-${{ github.ref }}
-  cancel-in-progress: true
+  # Na main, a corrida que já começou vai até o fim.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
