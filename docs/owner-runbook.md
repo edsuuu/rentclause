@@ -2,21 +2,15 @@
 
 Cada item depende da sua conta ou da sua decisão.
 
-## 1. Cuidar dos minutos do GitHub Actions
+## 1. Conferir se o repositório devia estar público
 
-Repositório privado gasta minutos do seu plano; público não gasta. Cada envio para `work/web` roda o fluxo `web` inteiro, que soma cerca de 40 minutos. Envie várias mudanças juntas.
-
-Em 26/12/2026 o GitHub chegou a recusar todos os jobs, sem começar nenhum:
-
-> The job was not started because recent account payments have failed or your spending limit needs to be increased.
-
-Horas depois voltou a rodar. Se acontecer de novo, veja **Settings, Billing and plans** da sua conta e rode outra vez:
+O plano era mantê-lo privado por enquanto. Em 26/12/2026, na validação final, o GitHub respondeu que ele **já está público**. Esta etapa não mudou a visibilidade. Se não foi você, ou se era cedo, volte atrás em **Settings, General, Change repository visibility**.
 
 ```sh
-gh run list -R edsuuu/rentclause --workflow web.yml --limit 1
-gh run rerun <número> -R edsuuu/rentclause
-gh run watch <número> -R edsuuu/rentclause -i 30
+gh repo view edsuuu/rentclause --json visibility
 ```
+
+Público, o GitHub Actions não gasta minutos do seu plano. Privado, cada envio para `work/web` soma cerca de 40 minutos: envie várias mudanças juntas. Se os jobs forem recusados por cobrança, veja **Settings, Billing and plans** da sua conta.
 
 ## 2. Refazer o vídeo da página, quando a tela mudar
 
@@ -25,18 +19,18 @@ O job do Chromium grava os dois navegadores fazendo o critério principal. Baixe
 ```sh
 gh run download <número> -R edsuuu/rentclause -n test-results-chromium -D test-results
 cd test-results/recording
-ffmpeg -sseof -$(ffprobe -v error -show_entries format=duration -of csv=p=0 tenant.webm) -i landlord.webm -i tenant.webm \
+ffmpeg -i landlord.webm -i tenant.webm \
   -filter_complex "[0]scale=-2:800,setsar=1,pad=iw+16:ih:0:0:0xb08d3c[a];[1]scale=-2:800,setsar=1[b];[a][b]hstack,fps=25,format=yuv420p" \
   -an -c:v libx264 -crf 25 -preset slow -movflags +faststart ../../site/media/thread.mp4
 ```
 
-Os dois vídeos terminam juntos, e o do locador começa antes: por isso o corte pelo fim. Assista inteiro antes de publicar.
+Assista inteiro antes de publicar. Se um vídeo estiver adiantado, corte o começo dele com `-ss 1` antes do `-i`.
 
-## 3. Tornar o repositório público
+## 3. Arrumar o repositório público
 
-O histórico foi conferido: sem chave, sem e-mail pessoal e sem caminho do seu computador. Antes de mudar a visibilidade:
+O histórico foi conferido: sem chave, sem e-mail pessoal e sem caminho do seu computador. Falta:
 
-1. Repita a conferência, porque pode ter entrado commit depois:
+1. Repita a conferência depois de cada leva de commits:
 
    ```sh
    git log --all -p | grep -cE '/(Users|home)/[a-z]'
@@ -45,8 +39,7 @@ O histórico foi conferido: sem chave, sem e-mail pessoal e sem caminho do seu c
 
 2. Decida sobre `docs/plano.md`, `docs/objetivo.md` e `docs/decisoes.md`. Eles citam `../programa/`, uma pasta do seu computador que ninguém mais tem. Não há segredo nisso, mas confunde quem lê.
 3. Junte `work/web` na `main`, que é o que as pessoas vão ver e clonar.
-4. Mude em **Settings, General, Change repository visibility**.
-5. Ligue **Settings, Advanced Security, Private vulnerability reporting**. `SECURITY.md` conta com isso.
+4. Ligue **Settings, Advanced Security, Private vulnerability reporting**. `SECURITY.md` conta com isso.
 
 ## 4. Publicar a página
 

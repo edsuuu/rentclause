@@ -8,20 +8,20 @@ Os números 42 a 48 eram do aplicativo de celular, que saiu do projeto.
 
 | Prova | Comando | Resultado |
 |---|---|---|
-| Estilo, tipos e testes, em SQLite | `composer check` | @CHECK@ |
-| Processos simultâneos, em SQLite | `composer race` | @RACE@ |
-| A mesma suíte e a corrida em PostgreSQL 18 e MySQL 8.4 | jobs `databases` do CI | @DB@ |
-| Telas em Chromium, Firefox e WebKit | jobs `e2e` do CI | @E2E@ |
-| Instalação só pelo README | clone limpo, `composer setup`, `composer serve` | @CLONE@ |
+| Estilo, tipos e testes, em SQLite | `composer check` | Pint certo, Larastan `[OK] No errors`, `470 passed (5451 assertions)` |
+| Processos simultâneos, em SQLite | `composer race` | `12 passed (38 assertions)` |
+| A mesma suíte e a corrida em PostgreSQL 18 e MySQL 8.4 | jobs `databases` do CI | PostgreSQL: `470 passed (5384 assertions)` e `12 passed`. MySQL: `470 passed (5415 assertions)` e `12 passed` |
+| Telas em Chromium, Firefox e WebKit | jobs `e2e` do CI | `140 passed` em cada motor. No Chromium, mais 105 grupos de fotos e a gravação do vídeo |
+| Instalação só pelo README | clone limpo, `composer setup`, `composer serve` | Saída 0. Sete contas de exemplo entraram por `curl`, com resposta 200 |
 
-O CI é o fluxo `web`, corrida [@RUN@](https://github.com/edsuuu/rentclause/actions/runs/@RUN@), no commit `@SHA@`. Os nomes de teste abaixo se acham com `vendor/bin/pest --filter="<nome>"`, e os de navegador estão em `tests/e2e/`.
+O CI é o fluxo `web`, corrida [51912176916](https://github.com/edsuuu/rentclause/actions/runs/51912176916), no commit `6d10327`. Os nomes de teste abaixo se acham com `vendor/bin/pest --filter="<nome>"`, e os de navegador estão em `tests/e2e/`.
 
 ## Fio principal
 
 | Nº | Resultado | Prova |
 |---|---|---|
-| 1 | Passou | Clone limpo em pasta temporária. `composer setup` terminou com saída 0, e as contas de exemplo entraram por `curl`. A primeira tentativa falhou e pegou um defeito: veja [Defeitos](#defeitos-achados-nesta-etapa) |
-| 2 | Passou | `thread.spec.ts`, "do contrato assinado ao recibo, com o locador e o locatário em dois navegadores", nos três motores. O painel consulta a cada 5 segundos, e o teste confere que a página é a mesma. Vídeo em `site/media/thread.mp4` |
+| 1 | Passou | Clone do GitHub em pasta temporária, só com os comandos do README. `composer setup` terminou com saída 0, e as contas de exemplo entraram por `curl`. A primeira tentativa falhou e pegou um defeito: veja [Defeitos](#defeitos-achados-nesta-etapa) |
+| 2 | Passou | `thread.spec.ts`, "do contrato assinado ao recibo, com o locador e o locatário em dois navegadores", nos três motores. O painel consulta a cada 5 segundos, e o teste confere que a página é a mesma. Vídeo de 28 segundos em `site/media/thread.mp4`, e quadros dele em `docs/evidence/thread/` |
 | 3 | Passou | `journey.spec.ts`, nos três motores, e `tests/Feature/Journey`, nos três bancos: R$ 1.893,16 com dez dias de atraso, R$ 1.939,36 depois do reajuste, R$ 3.196,11 de multa de saída |
 
 ## Imóvel, convite e administrador
@@ -107,8 +107,8 @@ O CI é o fluxo `web`, corrida [@RUN@](https://github.com/edsuuu/rentclause/acti
 | Nº | Resultado | Prova |
 |---|---|---|
 | 49 | Passou | `RepositoryTest`, "os arquivos de um repositório público existem", e o CI |
-| 50 | Passou. **Publicação: não provada** | `site.spec.ts`, nos três motores, e `RepositoryTest`. `pages.yml` existe e nunca rodou: `gh run list --workflow pages.yml` não traz nada |
-| 51 | Passou | `RepositoryTest`, "nenhum arquivo versionado tem caminho pessoal, e-mail de verdade ou segredo". No histórico inteiro: @HISTORY@ |
+| 50 | Passou. **Publicação: não provada** | `site.spec.ts`, nos três motores, e `RepositoryTest`. `pages.yml` existe e nunca rodou: o GitHub responde que ele nem está na `main` |
+| 51 | Passou | `RepositoryTest`, "nenhum arquivo versionado tem caminho pessoal, e-mail de verdade ou segredo". No histórico inteiro: `git log --all -p \| grep -c '/Users/'` dá 0, a busca por formatos de chave dá 0, e os e-mails são de exemplo, do GitHub ou dos autores de pacotes no `composer.lock` |
 
 ## Defeitos achados nesta etapa
 
