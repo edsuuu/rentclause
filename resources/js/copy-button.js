@@ -10,14 +10,19 @@ export class CopyButton {
 
     async copy(button) {
         const field = document.getElementById(button.dataset.copy);
-        const label = button.querySelector('[data-copy-label]');
         try {
             await navigator.clipboard.writeText(field.value);
-            label.textContent = 'Código copiado';
+            this.announce('Código copiado');
         } catch {
             field.focus();
             field.select();
-            label.textContent = 'Selecionado: copie com o teclado';
+            this.announce('Selecionado: copie com o teclado');
         }
+    }
+
+    announce(message) {
+        document.querySelectorAll('[data-copy-message]').forEach((element) => {
+            element.textContent = message;
+        });
     }
 }

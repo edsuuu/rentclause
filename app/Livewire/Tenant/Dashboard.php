@@ -18,6 +18,7 @@ use App\Models\PaymentRequest;
 use App\Models\User;
 use App\Services\Billing\StartPayment;
 use App\Support\BusinessClock;
+use App\Support\LeaseTimeline;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
@@ -66,7 +67,7 @@ final class Dashboard extends Component
         return Charge::query()
             ->where('status', ChargeStatus::Paid)
             ->whereHas('lease', fn (Builder $leases) => $leases->where('tenant_id', Auth::id()))
-            ->with('payments')
+            ->with(['payments', 'lease'])
             ->orderByDesc('competence')
             ->first();
     }
@@ -143,6 +144,7 @@ final class Dashboard extends Component
             'lastPaid' => is_null($lastPaid) ? null : [
                 'competence' => $lastPaid->competenceLabel(),
                 'total' => Money::format($lastPaid->total_cents),
+                'years' => is_null($lastPaid->lease) ? [] : LeaseTimeline::years($lastPaid->lease),
                 'paid_on' => $lastPaid->payments->last()?->paid_at->setTimezone(BusinessClock::TIMEZONE)->format('d/m/Y'),
             ],
             'toSign' => Lease::query()->where('tenant_id', Auth::id())->where('status', LeaseStatus::AwaitingSignature)->with(['property', 'landlord'])->latest('id')->get()->map(fn (Lease $lease): array => [

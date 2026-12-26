@@ -27,6 +27,7 @@
                 <div class="due-pay">
                     <p>Você não tem cobrança em aberto. A próxima aparece aqui no começo do mês.</p>
                     <a class="button button-plain" href="{{ route('tenant.receipts') }}"><x-icon.receipt /> Ver o recibo</a>
+                    <x-ui.timeline :years="$lastPaid['years']" />
                 </div>
             </section>
         @endif
@@ -44,7 +45,10 @@
 
                 @if (! is_null($pixCode))
                     <div class="pix" wire:poll.5s>
-                        <button class="button button-big" type="button" data-copy="pix-code" wire:ignore><x-icon.copy /> <span data-copy-label role="status">Copiar código Pix</span></button>
+                        <div wire:ignore>
+                            <button class="button button-big" type="button" data-copy="pix-code"><x-icon.copy /> <span data-copy-message>Copiar código Pix</span></button>
+                            <span class="sr-only" role="status" data-copy-message></span>
+                        </div>
                         @if ($isSimulated)
                             <div class="simulated">
                                 <p>Pagamento simulado: nada é cobrado de verdade.</p>
