@@ -6,15 +6,19 @@ namespace App\Livewire\Tenant;
 
 use App\Domain\ChargeStatus;
 use App\Domain\LeaseStatus;
+use App\Domain\LeaseVersionKind;
+use App\Domain\LeaseVersionStatus;
 use App\Domain\Money;
 use App\Domain\PaymentRequestStatus;
+use App\Domain\SettlementStatus;
 use App\Exceptions\GatewayException;
 use App\Exceptions\PaymentException;
 use App\Models\Charge;
 use App\Models\ChargeItem;
 use App\Models\Invitation;
-use App\Models\Lease;
+use App\Models\LeaseVersion;
 use App\Models\PaymentRequest;
+use App\Models\Settlement;
 use App\Models\User;
 use App\Services\Billing\StartPayment;
 use App\Support\BusinessClock;
@@ -92,7 +96,7 @@ final class Dashboard extends Component
      */
     private function beingPrepared(): array
     {
-        return Invitation::query()
+        return Invitation::query()->forTenant()
             ->where('user_id', Auth::id())
             ->whereRelation('lease', 'status', LeaseStatus::Draft)
             ->with(['property', 'landlord'])
@@ -101,6 +105,46 @@ final class Dashboard extends Component
                 'id' => $invitation->id,
                 'property' => $invitation->property?->name,
                 'landlord' => $invitation->landlord?->name,
+            ])->all();
+    }
+
+    /**
+     * Contrato e aditivo esperando assinatura. O link leva à versão certa.
+     *
+     * @return array<int, array{url: string, document: string, property: string|null, landlord: string|null}>
+     */
+    private function toSign(): array
+    {
+        return LeaseVersion::query()
+            ->where('status', LeaseVersionStatus::AwaitingSignature)
+            ->whereRelation('lease', 'tenant_id', Auth::id())
+            ->whereDoesntHave('signatures', fn (Builder $signatures) => $signatures->where('user_id', Auth::id()))
+            ->with(['lease.property', 'lease.landlord'])
+            ->latest('id')
+            ->get()
+            ->map(fn (LeaseVersion $version): array => [
+                'url' => $version->kind === LeaseVersionKind::Contract
+                    ? route('tenant.leases.show', $version->lease_id)
+                    : route('tenant.leases.version', [$version->lease_id, $version->number]),
+                'document' => $version->kind === LeaseVersionKind::Contract ? 'um contrato' : 'um aditivo',
+                'property' => $version->lease?->property?->name,
+                'landlord' => $version->lease?->landlord?->name,
+            ])->all();
+    }
+
+    /**
+     * @return array<int, array{url: string, property: string|null}>
+     */
+    private function toSettle(): array
+    {
+        return Settlement::query()
+            ->where('status', SettlementStatus::Unanswered)
+            ->whereRelation('lease', 'tenant_id', Auth::id())
+            ->with('lease.property')
+            ->get()
+            ->map(fn (Settlement $settlement): array => [
+                'url' => route('tenant.leases.settlement', $settlement->lease_id),
+                'property' => $settlement->lease?->property?->name,
             ])->all();
     }
 
@@ -147,11 +191,8 @@ final class Dashboard extends Component
                 'years' => is_null($lastPaid->lease) ? [] : LeaseTimeline::years($lastPaid->lease),
                 'paid_on' => $lastPaid->payments->last()?->paid_at->setTimezone(BusinessClock::TIMEZONE)->format('d/m/Y'),
             ],
-            'toSign' => Lease::query()->where('tenant_id', Auth::id())->where('status', LeaseStatus::AwaitingSignature)->with(['property', 'landlord'])->latest('id')->get()->map(fn (Lease $lease): array => [
-                'id' => $lease->id,
-                'property' => $lease->property?->name,
-                'landlord' => $lease->landlord?->name,
-            ])->all(),
+            'toSign' => $this->toSign(),
+            'toSettle' => $this->toSettle(),
             'beingPrepared' => $this->beingPrepared(),
         ]);
     }

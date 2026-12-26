@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Livewire\Landlord\Leases;
 
+use App\Domain\AdjustmentIndex;
 use App\Domain\BillingMode;
 use App\Domain\GuaranteeType;
 use App\Domain\LeaseRuleViolation;
 use App\Domain\Money;
+use App\Domain\Percent;
 use App\Exceptions\InvitationException;
 use App\Exceptions\LeaseException;
+use App\Livewire\Concerns\ReadsAmounts;
 use App\Models\Invitation;
 use App\Models\Lease;
 use App\Models\Property;
@@ -17,7 +20,6 @@ use App\Models\User;
 use App\Services\Invitations\InviteTenant;
 use App\Services\Leases\DraftLease;
 use App\Support\BusinessClock;
-use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -27,10 +29,7 @@ use Livewire\Component;
 
 final class Form extends Component
 {
-    private const int MAX_CENTS = 100_000_000;
-
-    /** Fiança entra na lista quando o fiador puder ser convidado e assinar. */
-    private const array GUARANTEES = [GuaranteeType::None, GuaranteeType::Deposit, GuaranteeType::Insurance];
+    use ReadsAmounts;
 
     #[Locked]
     public ?int $leaseId = null;
@@ -59,6 +58,18 @@ final class Form extends Component
     public string $propertyTax = '';
 
     public string $discount = '';
+
+    public string $deposit = '';
+
+    public string $fine = '';
+
+    public string $interest = '';
+
+    public string $exitFineRents = '';
+
+    public string $adjustmentIndex = 'ipca';
+
+    public bool $keepsRentOnNegativeIndex = false;
 
     /**
      * @throws JsonException
@@ -102,6 +113,12 @@ final class Form extends Component
         $this->condoFee = $this->inputAmount($contract['condo_fee_cents']);
         $this->propertyTax = $this->inputAmount($contract['property_tax_cents']);
         $this->discount = $this->inputAmount($contract['discount_cents']);
+        $this->deposit = $this->inputAmount($contract['deposit_cents'] ?? 0);
+        $this->fine = $this->inputPercent($contract['fine_basis_points'] ?? 0);
+        $this->interest = $this->inputPercent($contract['monthly_interest_basis_points'] ?? 0);
+        $this->exitFineRents = (string) ($contract['exit_fine_rents'] ?? '');
+        $this->adjustmentIndex = $contract['adjustment_index'] ?? AdjustmentIndex::None->value;
+        $this->keepsRentOnNegativeIndex = $contract['keeps_rent_on_negative_index'] ?? false;
     }
 
     /**
@@ -133,11 +150,7 @@ final class Form extends Component
             $version = is_null($this->leaseId)
                 ? $draftLease->create($property, $tenant, $this->terms())
                 : $draftLease->update($this->draft()->latestVersion()->firstOrFail(), $property, $tenant, $this->terms());
-        } catch (LeaseRuleViolation $exception) {
-            $this->addError('billingMode', $exception->getMessage());
-
-            return;
-        } catch (LeaseException $exception) {
+        } catch (LeaseRuleViolation|LeaseException $exception) {
             $this->addError('lease', $exception->getMessage());
 
             return;
@@ -156,11 +169,7 @@ final class Form extends Component
                 ? $inviteTenant->invite($property, $this->tenantEmail, $this->terms())
                 : $inviteTenant->update($this->invitation($this->invitationId), $property, $this->tenantEmail, $this->terms());
             session()->flash('status', "Convite de {$invitation->email} guardado. O rascunho do contrato nasce quando a pessoa aceitar.");
-        } catch (LeaseRuleViolation $exception) {
-            $this->addError('billingMode', $exception->getMessage());
-
-            return;
-        } catch (LeaseException|InvitationException $exception) {
+        } catch (LeaseRuleViolation|LeaseException|InvitationException $exception) {
             $this->addError('lease', $exception->getMessage());
 
             return;
@@ -171,7 +180,7 @@ final class Form extends Component
 
     private function invitation(int $id): Invitation
     {
-        return Invitation::query()->where('landlord_id', Auth::id())->findOrFail($id);
+        return Invitation::query()->forTenant()->where('landlord_id', Auth::id())->findOrFail($id);
     }
 
     /**
@@ -189,27 +198,23 @@ final class Form extends Component
             ],
             'endsOn' => ['required', 'date_format:Y-m-d', 'after:startsOn', 'before_or_equal:'.BusinessClock::today()->addYears(30)->toDateString()],
             'dueDay' => ['required', 'integer', 'between:1,31'],
-            'guaranteeType' => ['required', Rule::in(array_column(self::GUARANTEES, 'value'))],
+            'guaranteeType' => ['required', Rule::enum(GuaranteeType::class)],
             'billingMode' => ['required', Rule::enum(BillingMode::class)],
             'rent' => ['required', 'string', $this->moneyRule(100)],
             'condoFee' => ['nullable', 'string', $this->moneyRule()],
             'propertyTax' => ['nullable', 'string', $this->moneyRule()],
             'discount' => ['nullable', 'string', $this->moneyRule()],
+            'deposit' => ['exclude_unless:guaranteeType,deposit', 'required', 'string', $this->moneyRule(100)],
+            'fine' => ['nullable', 'string', $this->percentRule()],
+            'interest' => ['nullable', 'string', $this->percentRule()],
+            'exitFineRents' => ['nullable', 'integer', 'between:0,12'],
+            'adjustmentIndex' => ['required', Rule::enum(AdjustmentIndex::class)],
+            'keepsRentOnNegativeIndex' => ['boolean'],
         ];
     }
 
-    private function moneyRule(int $minCents = 0): Closure
-    {
-        return function (string $attribute, mixed $value, Closure $fail) use ($minCents): void {
-            $cents = Money::parse((string) $value);
-            if (is_null($cents) || $cents < $minCents || $cents > self::MAX_CENTS) {
-                $fail('Escreva o valor como 1.850,00, entre '.Money::format($minCents).' e '.Money::format(self::MAX_CENTS).'.');
-            }
-        };
-    }
-
     /**
-     * @return array{starts_on: string, ends_on: string, due_day: int, billing_mode: string, guarantee_type: string, rent_cents: int, condo_fee_cents: int, property_tax_cents: int, discount_cents: int}
+     * @return array{starts_on: string, ends_on: string, due_day: int, billing_mode: string, guarantee_type: string, rent_cents: int, condo_fee_cents: int, property_tax_cents: int, discount_cents: int, deposit_cents: int, fine_basis_points: int, monthly_interest_basis_points: int, exit_fine_rents: int, adjustment_index: string, keeps_rent_on_negative_index: bool}
      */
     private function terms(): array
     {
@@ -223,6 +228,12 @@ final class Form extends Component
             'condo_fee_cents' => (int) Money::parse($this->condoFee),
             'property_tax_cents' => (int) Money::parse($this->propertyTax),
             'discount_cents' => (int) Money::parse($this->discount),
+            'deposit_cents' => $this->guaranteeType === GuaranteeType::Deposit->value ? (int) Money::parse($this->deposit) : 0,
+            'fine_basis_points' => (int) Percent::parse($this->fine),
+            'monthly_interest_basis_points' => (int) Percent::parse($this->interest),
+            'exit_fine_rents' => (int) $this->exitFineRents,
+            'adjustment_index' => $this->adjustmentIndex,
+            'keeps_rent_on_negative_index' => $this->keepsRentOnNegativeIndex,
         ];
     }
 
@@ -231,18 +242,14 @@ final class Form extends Component
         return Lease::query()->where('landlord_id', Auth::id())->findOrFail($this->leaseId);
     }
 
-    private function inputAmount(int $cents): string
-    {
-        return $cents === 0 ? '' : mb_substr(Money::format($cents), 3);
-    }
-
     public function render(): View
     {
         return view('livewire.landlord.leases.form', [
             'isEditing' => ! is_null($this->leaseId),
             'isInviting' => ! is_null($this->invitationId),
             'properties' => Property::query()->where('landlord_id', Auth::id())->orderBy('name')->pluck('name', 'id')->all(),
-            'guarantees' => array_map(fn (GuaranteeType $type): array => ['value' => $type->value, 'label' => $type->label()], self::GUARANTEES),
+            'guarantees' => array_map(fn (GuaranteeType $type): array => ['value' => $type->value, 'label' => $type->label()], GuaranteeType::cases()),
+            'indexes' => array_map(fn (AdjustmentIndex $index): array => ['value' => $index->value, 'label' => $index->label()], AdjustmentIndex::cases()),
             'billingModes' => array_map(fn (BillingMode $mode): array => ['value' => $mode->value, 'label' => $mode->label()], BillingMode::cases()),
         ]);
     }

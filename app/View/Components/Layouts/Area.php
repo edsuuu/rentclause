@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\View\Component;
 
 /**
- * A moldura das duas áreas. A troca de área só aparece para quem é locador e locatário.
+ * A moldura das áreas do locador, do locatário e do fiador. A troca só aparece para quem está em mais de uma.
  */
 final class Area extends Component
 {
@@ -38,6 +38,10 @@ final class Area extends Component
         ['tenant.exit', 'Pedido de saída', 'door-open', 'tenant.exit'],
     ];
 
+    private const array GUARANTOR_LINKS = [
+        ['guarantor.leases.index', 'Contratos como fiador', 'file-text', 'guarantor.leases.*'],
+    ];
+
     public function __construct(public string $title, public string $area) {}
 
     /**
@@ -59,6 +63,13 @@ final class Area extends Component
      */
     private function accountLinks(User $user, bool $isLandlord): array
     {
+        if ($this->area === 'guarantor') {
+            return array_values(array_filter([
+                $user->isTenant() || $user->isInvited() ? ['tenant.dashboard', 'Ir para a área do locatário', 'arrow-left-right', 'tenant.dashboard'] : null,
+                $user->isLandlord() ? ['landlord.dashboard', 'Ir para a área do locador', 'arrow-left-right', 'landlord.dashboard'] : null,
+            ]));
+        }
+
         $links = [[$isLandlord ? 'landlord.account' : 'tenant.account', 'Conta', 'user', '*.account']];
 
         if ($isLandlord && ($user->isTenant() || $user->isInvited())) {
@@ -71,7 +82,7 @@ final class Area extends Component
                 : ['landlord.dashboard', 'Tenho imóvel para alugar', 'plus', 'landlord.dashboard']);
         }
 
-        return $links;
+        return $user->isGuarantor() ? [...self::GUARANTOR_LINKS, ...$links] : $links;
     }
 
     public function render(): View
@@ -82,9 +93,18 @@ final class Area extends Component
 
         return view('components.layouts.area', [
             'isLandlord' => $isLandlord,
-            'homeUrl' => route($isLandlord ? 'landlord.dashboard' : 'tenant.dashboard'),
-            'links' => $this->links($isLandlord ? self::LANDLORD_LINKS : self::TENANT_LINKS),
-            'moreLinks' => $this->links($isLandlord ? [] : self::TENANT_MORE_LINKS),
+            'hasTabs' => $this->area === 'tenant',
+            'homeUrl' => route(match ($this->area) {
+                'landlord' => 'landlord.dashboard',
+                'guarantor' => 'guarantor.leases.index',
+                default => 'tenant.dashboard',
+            }),
+            'links' => $this->links(match ($this->area) {
+                'landlord' => self::LANDLORD_LINKS,
+                'guarantor' => self::GUARANTOR_LINKS,
+                default => self::TENANT_LINKS,
+            }),
+            'moreLinks' => $this->links($this->area === 'tenant' ? self::TENANT_MORE_LINKS : []),
             'accountLinks' => $this->links($this->accountLinks($user, $isLandlord)),
             'personName' => $user->name,
         ]);

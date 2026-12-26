@@ -6,8 +6,6 @@
         </x-ui.empty>
     @else
         <form class="form" wire:submit="save" wire:cloak>
-            <x-ui.error name="lease" />
-
             <fieldset>
                 <legend>Imóvel e inquilino</legend>
                 <div class="fields">
@@ -43,11 +41,16 @@
             <fieldset>
                 <legend>Garantia e vencimento</legend>
                 <div class="fields">
-                    <x-ui.field name="guaranteeType" label="Garantia" wire:model="guaranteeType" hint="A lei aceita uma só por contrato (Lei 8.245/1991, art. 37, parágrafo único).">
+                    <x-ui.field name="guaranteeType" label="Garantia" wire:model.live="guaranteeType" hint="A lei aceita uma só por contrato (Lei 8.245/1991, art. 37, parágrafo único).">
                         @foreach ($guarantees as $guarantee)
                             <option value="{{ $guarantee['value'] }}">{{ $guarantee['label'] }}</option>
                         @endforeach
                     </x-ui.field>
+                    @if ($guaranteeType === 'deposit')
+                        <x-ui.field name="deposit" label="Valor da caução" wire:model="deposit" inputmode="decimal" autocomplete="off" hint="Até três aluguéis, em caderneta de poupança (art. 38, § 2º)." required />
+                    @elseif ($guaranteeType === 'guarantor')
+                        <p class="notice">Você convida o fiador pelo e-mail dele na próxima tela, com o rascunho pronto.</p>
+                    @endif
                     <x-ui.field name="billingMode" label="Quando o aluguel vence" wire:model="billingMode">
                         @foreach ($billingModes as $billingMode)
                             <option value="{{ $billingMode['value'] }}">{{ $billingMode['label'] }}</option>
@@ -57,7 +60,27 @@
                 </div>
             </fieldset>
 
+            <fieldset>
+                <legend>Atraso, reajuste e saída</legend>
+                <p class="hint">Em branco, a cláusula não cobra nada.</p>
+                <div class="fields">
+                    <x-ui.field name="fine" label="Multa por atraso (%)" wire:model="fine" inputmode="decimal" placeholder="2" autocomplete="off" hint="Uma vez, até 10%." />
+                    <x-ui.field name="interest" label="Juros por atraso ao mês (%)" wire:model="interest" inputmode="decimal" placeholder="1" autocomplete="off" hint="Contados por dia, até 1% ao mês." />
+                    <x-ui.field name="adjustmentIndex" label="Índice do reajuste anual" wire:model="adjustmentIndex">
+                        @foreach ($indexes as $index)
+                            <option value="{{ $index['value'] }}">{{ $index['label'] }}</option>
+                        @endforeach
+                    </x-ui.field>
+                    <x-ui.field name="exitFineRents" label="Multa de saída, em aluguéis" type="number" min="0" max="12" wire:model="exitFineRents" placeholder="3" hint="Diminui na proporção do tempo cumprido (art. 4º)." />
+                    <label class="check field-wide">
+                        <input type="checkbox" wire:model="keepsRentOnNegativeIndex">
+                        <span>Manter o aluguel se o índice do ano for negativo</span>
+                    </label>
+                </div>
+            </fieldset>
+
             <div class="form-end">
+                <x-ui.error name="lease" />
                 <button class="button" type="submit" wire:loading.attr="disabled">
                     <span wire:loading.remove>{{ $isInviting ? 'Salvar convite' : 'Salvar rascunho' }}</span><span wire:loading>Salvando…</span>
                 </button>

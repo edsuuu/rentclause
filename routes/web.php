@@ -34,6 +34,11 @@ Route::middleware('auth')->group(function (): void {
             Route::view('/convites/{invitation}', 'landlord.leases.invitation')->can('update', 'invitation')->name('invitation');
             Route::view('/{lease}', 'landlord.leases.show')->can('viewAsLandlord', 'lease')->name('show');
             Route::view('/{lease}/editar', 'landlord.leases.edit')->can('update', 'lease')->name('edit');
+            Route::view('/{lease}/versoes/{number}', 'landlord.leases.show')->can('viewAsLandlord', 'lease')->whereNumber('number')->name('version');
+            Route::view('/{lease}/aditivo', 'landlord.leases.addendum')->can('manageActive', 'lease')->name('addendum');
+            Route::view('/{lease}/reajuste', 'landlord.leases.adjust')->can('manageActive', 'lease')->name('adjust');
+            Route::view('/{lease}/encerrar', 'landlord.leases.end')->can('manageActive', 'lease')->name('end');
+            Route::view('/{lease}/acerto', 'landlord.leases.settlement')->can('settle', 'lease')->name('settlement');
         });
 
         // Rotas com nome já combinado, à espera da tela.
@@ -49,12 +54,20 @@ Route::middleware('auth')->group(function (): void {
         Route::view('/recibos', 'tenant.receipts')->name('receipts');
         Route::view('/contratos', 'tenant.leases.index')->name('leases.index');
         Route::view('/contratos/{lease}', 'tenant.leases.show')->can('viewAsTenant', 'lease')->name('leases.show');
+        Route::view('/contratos/{lease}/versoes/{number}', 'tenant.leases.show')->can('viewAsTenant', 'lease')->whereNumber('number')->name('leases.version');
+        Route::view('/contratos/{lease}/acerto', 'tenant.leases.settlement')->can('answerSettlement', 'lease')->name('leases.settlement');
+        Route::view('/saida', 'tenant.exit')->name('exit');
 
         Route::view('/cobrancas', 'tenant.charges')->name('charges');
         Route::view('/vistorias', 'tenant.inspections')->name('inspections');
         Route::view('/chamados', 'tenant.maintenance')->name('maintenance');
-        Route::view('/saida', 'tenant.exit')->name('exit');
         Route::view('/conta', 'tenant.account')->name('account');
+    });
+
+    Route::prefix('fiador/contratos')->name('guarantor.leases.')->group(function (): void {
+        Route::view('/', 'guarantor.leases.index')->name('index');
+        Route::view('/{lease}', 'guarantor.leases.show')->can('viewAsGuarantor', 'lease')->name('show');
+        Route::view('/{lease}/versoes/{number}', 'guarantor.leases.show')->can('viewAsGuarantor', 'lease')->whereNumber('number')->name('version');
     });
 
     Route::get('/recibos/{receipt}/pdf', [DocumentController::class, 'receipt'])->can('view', 'receipt')->name('receipts.pdf');

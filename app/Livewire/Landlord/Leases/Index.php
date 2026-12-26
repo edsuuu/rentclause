@@ -51,19 +51,19 @@ final class Index extends Component
 
     private function invitation(int $id): Invitation
     {
-        return Invitation::query()->where('landlord_id', Auth::id())->findOrFail($id);
+        return Invitation::query()->forTenant()->where('landlord_id', Auth::id())->findOrFail($id);
     }
 
     public function render(): View
     {
         $leases = Lease::query()
             ->where('landlord_id', Auth::id())
-            ->with(['property', 'tenant', 'latestVersion'])
+            ->with(['property', 'tenant', 'latestVersion', 'terms'])
             ->latest('id')
             ->paginate(20);
 
         return view('livewire.landlord.leases.index', [
-            'invitations' => Invitation::query()->open()->where('landlord_id', Auth::id())->with('property')->latest('id')->get()
+            'invitations' => Invitation::query()->open()->forTenant()->where('landlord_id', Auth::id())->with('property')->latest('id')->get()
                 ->map(fn (Invitation $invitation): array => [
                     'id' => $invitation->id,
                     'email' => $invitation->email,
@@ -79,8 +79,8 @@ final class Index extends Component
                 'property' => $lease->property?->name,
                 'tenant' => $lease->tenant?->name,
                 'period' => "{$lease->starts_on->format('d/m/Y')} a {$lease->ends_on->format('d/m/Y')}",
-                'rent' => Money::format($lease->latestVersion?->contract()['rent_cents'] ?? 0),
-                'status' => $lease->status->label(),
+                'rent' => Money::format($lease->termOn(BusinessClock::today())->rent_cents ?? $lease->latestVersion?->contract()['rent_cents'] ?? 0),
+                'status' => $lease->statusLabel(),
             ])->all(),
         ]);
     }

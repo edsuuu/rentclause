@@ -1,7 +1,9 @@
-@props(['name', 'label', 'hint' => null, 'wide' => false])
+@props(['name', 'label', 'hint' => null, 'wide' => false, 'multiline' => false])
 <div @class(['field', 'field-wide' => $wide])>
     <label for="{{ $name }}">{{ $label }}</label>
-    @if ($slot->isEmpty())
+    @if ($multiline)
+        <textarea id="{{ $name }}" name="{{ $name }}" {{ $attributes->merge(['rows' => 3]) }} aria-describedby="{{ $name }}-hint {{ $name }}-error" @error($name) aria-invalid="true" @enderror></textarea>
+    @elseif ($slot->isEmpty())
         <input id="{{ $name }}" name="{{ $name }}" {{ $attributes }} aria-describedby="{{ $name }}-hint {{ $name }}-error" @error($name) aria-invalid="true" @enderror>
     @else
         <select id="{{ $name }}" name="{{ $name }}" {{ $attributes }} aria-describedby="{{ $name }}-hint {{ $name }}-error" @error($name) aria-invalid="true" @enderror>

@@ -26,7 +26,7 @@ final class Index extends Component
                 'property' => $lease->property?->name,
                 'landlord' => $lease->landlord?->name,
                 'period' => "{$lease->starts_on->format('d/m/Y')} a {$lease->ends_on->format('d/m/Y')}",
-                'status' => $lease->status->label(),
+                'status' => $lease->statusLabel(),
                 'needsSignature' => $lease->status === LeaseStatus::AwaitingSignature,
             ])->all(),
         ]);

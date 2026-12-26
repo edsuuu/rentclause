@@ -1,8 +1,14 @@
 <div class="stack">
-    @foreach ($toSign as $lease)
-        <section class="call" wire:key="sign-{{ $lease['id'] }}">
-            <p><strong>{{ $lease['landlord'] }}</strong> enviou um contrato para você ler e assinar.</p>
-            <a class="button" href="{{ route('tenant.leases.show', $lease['id']) }}"><x-icon.file-text /> <span>Ler e assinar: {{ $lease['property'] }}</span></a>
+    @foreach ($toSign as $version)
+        <section class="call" wire:key="sign-{{ $loop->index }}">
+            <p><strong>{{ $version['landlord'] }}</strong> enviou {{ $version['document'] }} para você ler e assinar.</p>
+            <a class="button" href="{{ $version['url'] }}"><x-icon.file-text /> <span>Ler e assinar: {{ $version['property'] }}</span></a>
+        </section>
+    @endforeach
+    @foreach ($toSettle as $settlement)
+        <section class="call" wire:key="settle-{{ $loop->index }}">
+            <p>O acerto final de <strong>{{ $settlement['property'] }}</strong> espera a sua resposta.</p>
+            <a class="button" href="{{ $settlement['url'] }}"><x-icon.wallet /> Conferir o acerto</a>
         </section>
     @endforeach
 

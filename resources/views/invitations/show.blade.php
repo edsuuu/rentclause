@@ -1,5 +1,11 @@
-<x-layouts.guest title="Convite para alugar">
-    <p><strong>{{ $landlord }}</strong> quer alugar este imóvel para você:</p>
+<x-layouts.guest :title="$role === App\Domain\SignatoryRole::Tenant ? 'Convite para alugar' : 'Convite para fiança'">
+    @if ($role === App\Domain\SignatoryRole::Tenant)
+        <p><strong>{{ $landlord }}</strong> quer alugar este imóvel para você:</p>
+    @elseif ($role === App\Domain\SignatoryRole::Guarantor)
+        <p><strong>{{ $landlord }}</strong> quer que você seja fiador do contrato deste imóvel:</p>
+    @else
+        <p><strong>{{ $landlord }}</strong> pede que você autorize a fiança do seu cônjuge no contrato deste imóvel:</p>
+    @endif
     <p class="address">{{ $address }}</p>
     <p>Aceitar não assina nada. O contrato chega depois, para você ler antes.</p>
     <x-ui.error name="invitation" />

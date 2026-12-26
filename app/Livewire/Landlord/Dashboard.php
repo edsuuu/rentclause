@@ -9,6 +9,7 @@ use App\Domain\Competence;
 use App\Domain\InvitationStatus;
 use App\Domain\LeaseStatus;
 use App\Domain\Money;
+use App\Domain\SettlementStatus;
 use App\Models\Charge;
 use App\Models\Invitation;
 use App\Models\Lease;
@@ -120,10 +121,10 @@ final class Dashboard extends Component
             'address' => $lease->property?->address(),
             'photoUrl' => is_null($lease->property?->cover) ? null : route('landlord.properties.photo', [$lease->property_id, $lease->property->cover->id]),
             'tenant' => $lease->tenant?->name,
-            'status' => $lease->status->label(),
+            'status' => $lease->statusLabel(),
             'startsOn' => $lease->starts_on->format('d/m/Y'),
             'endsOn' => $lease->ends_on->format('d/m/Y'),
-            'rent' => Money::format($contract['rent_cents']),
+            'rent' => Money::format($lease->termOn(BusinessClock::today())->rent_cents ?? $contract['rent_cents']),
             'dueDay' => $lease->due_day,
             'billingMode' => $lease->billing_mode->label(),
             'guarantee' => $lease->guarantee_type->label(),
@@ -142,7 +143,7 @@ final class Dashboard extends Component
     private function tasks(): array
     {
         $tasks = [];
-        $invitations = Invitation::query()->open()->where('landlord_id', Auth::id())->with('property')->latest('id')->limit(self::LISTED_TASKS)->get();
+        $invitations = Invitation::query()->open()->forTenant()->where('landlord_id', Auth::id())->with('property')->latest('id')->limit(self::LISTED_TASKS)->get();
         foreach ($invitations as $invitation) {
             $tasks[] = [
                 'url' => route('landlord.leases.index'),
@@ -159,6 +160,21 @@ final class Dashboard extends Component
                 'url' => route('landlord.leases.show', $lease),
                 'title' => (string) $lease->property?->name,
                 'detail' => $lease->status === LeaseStatus::Draft ? 'Rascunho: confira e envie para assinatura' : 'Esperando assinatura',
+            ];
+        }
+
+        $endings = $this->user()->landlordLeases()
+            ->where(fn (Builder $query) => $query
+                ->whereHas('openExitRequest')
+                ->orWhereRelation('settlement', 'status', '!=', SettlementStatus::Accepted))
+            ->with(['property', 'openExitRequest', 'settlement'])->latest('id')->limit(self::LISTED_TASKS)->get();
+        foreach ($endings as $lease) {
+            $tasks[] = [
+                'url' => route($lease->status === LeaseStatus::Ended ? 'landlord.leases.settlement' : 'landlord.leases.show', $lease),
+                'title' => (string) $lease->property?->name,
+                'detail' => is_null($lease->settlement)
+                    ? 'O locatário avisou que sai em '.$lease->openExitRequest?->leaves_on->format('d/m/Y')
+                    : "Acerto final: {$lease->settlement->status->label()}",
             ];
         }
 

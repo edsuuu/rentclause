@@ -12,7 +12,7 @@
             <details class="menu">
                 <summary><x-icon.menu /> <span>Menu</span></summary>
                 <nav class="menu-links" aria-label="Menu">
-                    @if ($isLandlord)
+                    @if (! $hasTabs)
                         <x-layouts.nav :links="$links" />
                     @endif
                     <x-layouts.nav class="nav-more" :links="[...$moreLinks, ...$accountLinks]" />
@@ -35,10 +35,10 @@
             {{ $slot }}
         </main>
 
-        @unless ($isLandlord)
+        @if ($hasTabs)
             <nav class="tabs" aria-label="Atalhos">
                 <x-layouts.nav :links="$links" />
             </nav>
-        @endunless
+        @endif
     </div>
 </x-layouts.base>
