@@ -64,6 +64,9 @@ final class ScreenSeeder extends Seeder
         $finances = $this->person('Noé Freitas', 'financeiro@example.com');
         app(ManageManagers::class)->accept(app(ManageManagers::class)->invite($busy, $finances->email, [ManagerPermission::Finances]), $finances);
         $this->person('Tomás Leal', 'apagar@example.com');
+
+        $ending = $this->create($this->person('Olga Brandão', 'prazos@example.com'), 'Casa do Cajueiro');
+        $this->lease($ending, $this->person('Caio Nunes', 'vencendo@example.com'), '2026-02-01', unpaid: 0, terms: ['ends_on' => '2027-01-31', 'adjustment_index' => 'ipca']);
     }
 
     /**

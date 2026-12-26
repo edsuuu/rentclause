@@ -74,7 +74,9 @@ php artisan notices:send                   # manda os avisos
 php artisan clock:fix                      # volta ao dia de verdade
 ```
 
-Outras tarefas: `leases:deadlines` avisa de reajuste e fim de prazo, e `payments:reconcile` acha pagamento cujo aviso se perdeu. Para ver essa última trabalhar, ponha `FAKE_NOTICES=dropped` no `.env`: o simulador recebe e não avisa.
+Outras tarefas: `leases:deadlines` põe na fila o e-mail que avisa o locador do reajuste, 30 dias antes, e `payments:reconcile` acha pagamento cujo aviso se perdeu. Para ver essa última trabalhar, ponha `FAKE_NOTICES=dropped` no `.env`: o simulador recebe e não avisa.
+
+O fim do prazo não vai por e-mail. Ele aparece no painel do locador, junto do reajuste, também 30 dias antes.
 
 ## Conferir um contrato assinado
 

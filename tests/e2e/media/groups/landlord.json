@@ -4,6 +4,7 @@
     { "name": "recuperar-senha", "path": "/recuperar-senha" },
     { "name": "painel", "account": "locador@example.com", "path": "/locador" },
     { "name": "painel-cheio", "account": "muitos@example.com", "path": "/locador" },
+    { "name": "painel-prazos", "account": "prazos@example.com", "path": "/locador" },
     { "name": "painel-vazio", "account": "vazia@example.com", "path": "/locador" },
     { "name": "imoveis", "account": "locador@example.com", "path": "/locador/imoveis" },
     { "name": "imoveis-muitos", "account": "muitos@example.com", "path": "/locador/imoveis" },

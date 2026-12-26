@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Livewire\Landlord;
 use App\Livewire\Tenant;
+use App\Models\Lease;
 use App\Models\User;
 use App\Support\BusinessClock;
 use App\Support\LeaseTimeline;
@@ -128,3 +129,19 @@ test('recuperar a senha responde igual com e sem conta, troca a senha e encerra 
     $this->post(route('logout'));
     $this->post(route('password.update'), $data)->assertSessionHasErrors('email');
 });
+
+test('o painel lista o fim do prazo e o reajuste que chegam em 30 dias, só dos contratos da pessoa', function (string $moment, bool $showsEnd, bool $showsAdjustment): void {
+    $lease = Rental::active(['ends_on' => '2027-12-31', 'adjustment_index' => 'ipca']);
+    $other = Rental::active();
+    BusinessClock::fix($moment);
+
+    $details = fn (Lease $lease): string => implode('|', array_column(Livewire::actingAs($lease->landlord()->sole())->test(Landlord\Dashboard::class)->viewData('tasks'), 'detail'));
+    expect(str_contains($details($lease), 'O prazo acaba em 31/12/2027'))->toBe($showsEnd)
+        ->and(str_contains($details($lease), 'Reajuste a partir de 01/01/2028'))->toBe($showsAdjustment)
+        ->and($details($other))->toBe('');
+})->with([
+    '31 dias antes' => ['2027-11-30 09:00', false, false],
+    '30 dias antes do fim' => ['2027-12-01 09:00', true, false],
+    '30 dias antes dos dois' => ['2027-12-02 09:00', true, true],
+    'no dia seguinte ao fim' => ['2028-01-01 09:00', false, true],
+]);

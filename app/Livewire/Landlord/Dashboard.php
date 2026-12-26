@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Services\Billing\AmountDue;
 use App\Services\Billing\MonthSummary;
 use App\Services\Documents\ContractPdf;
+use App\Services\Leases\QueueDeadlines;
 use App\Support\BusinessClock;
 use App\Support\LeaseTimeline;
 use Illuminate\Contracts\View\View;
@@ -121,11 +122,46 @@ final class Dashboard extends Component
     }
 
     /**
-     * Convite, chamado e contrato que não andam sem alguém fazer algo.
+     * O fim do prazo e o reajuste que chegam em até 30 dias.
      *
      * @return array<int, array{url: string, title: string, detail: string}>
+     *
+     * @throws JsonException
      */
-    private function tasks(): array
+    private function deadlines(QueueDeadlines $queueDeadlines): array
+    {
+        $deadlines = [];
+        foreach ($this->leasesQuery()->where('status', LeaseStatus::Active)->with(['property', 'terms'])->orderBy('ends_on')->get() as $lease) {
+            $endsOn = $queueDeadlines->nearEnd($lease);
+            if (! is_null($endsOn)) {
+                $deadlines[] = [
+                    'url' => route('landlord.leases.show', $lease),
+                    'title' => (string) $lease->property?->name,
+                    'detail' => "O prazo acaba em {$endsOn->format('d/m/Y')}: renove ou combine a saída",
+                ];
+            }
+
+            $adjustsOn = $queueDeadlines->nearAdjustment($lease);
+            if (! is_null($adjustsOn)) {
+                $deadlines[] = [
+                    'url' => route('landlord.leases.adjust', $lease),
+                    'title' => (string) $lease->property?->name,
+                    'detail' => "Reajuste a partir de {$adjustsOn->format('d/m/Y')}: informe o percentual",
+                ];
+            }
+        }
+
+        return $deadlines;
+    }
+
+    /**
+     * Prazo, convite, chamado e contrato que não andam sem alguém fazer algo. O prazo vem antes porque passa sozinho.
+     *
+     * @return array<int, array{url: string, title: string, detail: string}>
+     *
+     * @throws JsonException
+     */
+    private function tasks(QueueDeadlines $queueDeadlines): array
     {
         $tasks = [];
         foreach (PropertyManager::query()->offeredTo($this->user())->with('landlord')->get() as $management) {
@@ -135,6 +171,8 @@ final class Dashboard extends Component
                 'detail' => 'Convidou você para administrar os imóveis: responda ao convite',
             ];
         }
+
+        array_push($tasks, ...$this->deadlines($queueDeadlines));
 
         $requests = MaintenanceRequest::query()->managedBy($this->user())->where('status', '!=', MaintenanceStatus::Resolved)
             ->with('lease.property')->latest('id')->limit(self::LISTED_TASKS)->get();
@@ -212,7 +250,7 @@ final class Dashboard extends Component
     /**
      * @throws JsonException
      */
-    public function render(ContractPdf $contractPdf, AmountDue $amountDue, MonthSummary $monthSummary): View
+    public function render(ContractPdf $contractPdf, AmountDue $amountDue, MonthSummary $monthSummary, QueueDeadlines $queueDeadlines): View
     {
         $leases = $this->leasesQuery()
             ->whereIn('status', [LeaseStatus::Active, LeaseStatus::Ended])
@@ -224,7 +262,7 @@ final class Dashboard extends Component
             'month' => $monthSummary->for($this->user()),
             'leases' => $leases,
             'lease' => $this->lease($contractPdf),
-            'tasks' => $this->tasks(),
+            'tasks' => $this->tasks($queueDeadlines),
             'charges' => $this->charges($amountDue),
             'listedCharges' => self::LISTED_CHARGES,
             'hasProperty' => $this->user()->properties()->exists(),

@@ -11,11 +11,14 @@ use App\Domain\NoticeKind;
 use App\Models\Lease;
 use App\Services\Notices\QueueLeaseNotice;
 use App\Support\BusinessClock;
+use Carbon\CarbonImmutable;
+use DateTimeImmutable;
 use Illuminate\Support\Facades\Log;
+use JsonException;
 use Throwable;
 
 /**
- * Os prazos que pedem ação do locador. Hoje, o aniversário de reajuste.
+ * Os prazos que pedem ação do locador. O reajuste vai por e-mail e aparece no painel; o fim do prazo, só no painel.
  */
 final class QueueDeadlines
 {
@@ -47,15 +50,38 @@ final class QueueDeadlines
     }
 
     /**
+     * O próximo aniversário de reajuste, quando chega em até 30 dias e o contrato tem índice.
+     *
+     * @throws JsonException
+     */
+    public function nearAdjustment(Lease $lease): ?DateTimeImmutable
+    {
+        $anniversary = Adjustment::anniversary($lease->rentChangedOn(), BusinessClock::today());
+
+        return $this->isNear($anniversary) && $this->applyAdjustment->index($lease) !== AdjustmentIndex::None ? $anniversary : null;
+    }
+
+    public function nearEnd(Lease $lease): ?CarbonImmutable
+    {
+        return $this->isNear($lease->ends_on) ? $lease->ends_on : null;
+    }
+
+    private function isNear(DateTimeImmutable $day): bool
+    {
+        return $day >= BusinessClock::today() && $day <= BusinessClock::today()->addDays(self::DAYS_BEFORE);
+    }
+
+    /**
      * Uma vez por ano, 30 dias antes. A chave leva o ano do aniversário.
+     *
+     * @throws JsonException
      */
     private function adjustment(Lease $lease): int
     {
-        $anniversary = Adjustment::anniversary($lease->rentChangedOn(), BusinessClock::today());
-        if (BusinessClock::today()->addDays(self::DAYS_BEFORE) < $anniversary || $this->applyAdjustment->index($lease) === AdjustmentIndex::None) {
-            return 0;
-        }
+        $anniversary = $this->nearAdjustment($lease);
 
-        return $this->queueLeaseNotice->add(NoticeKind::AdjustmentDue, "lease:{$lease->id}:adjustment:{$anniversary->format('Y')}", $lease, $lease->landlord_id);
+        return is_null($anniversary)
+            ? 0
+            : $this->queueLeaseNotice->add(NoticeKind::AdjustmentDue, "lease:{$lease->id}:adjustment:{$anniversary->format('Y')}", $lease, $lease->landlord_id);
     }
 }
