@@ -41,9 +41,8 @@ test('do contrato ao recibo, gravado', async ({ signIn }) => {
     await tenant.waitForTimeout(3_000);
     expect(Date.now() - startedAt).toBeGreaterThan(20_000);
 
-    for (const [name, page] of Object.entries({ landlord, tenant })) {
-        const video = page.video();
-        await page.context().close();
-        await video?.saveAs(`${FOLDER}/${name}.webm`);
-    }
+    // Os dois fecham juntos: é pelo fim que o ffmpeg acerta um vídeo com o outro.
+    await Promise.all([landlord.context().close(), tenant.context().close()]);
+    await landlord.video()?.saveAs(`${FOLDER}/landlord.webm`);
+    await tenant.video()?.saveAs(`${FOLDER}/tenant.webm`);
 });

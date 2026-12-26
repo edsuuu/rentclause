@@ -30,13 +30,13 @@ test('o vídeo dos dois navegadores existe e é servido', async ({ request }) =>
 
 test('toda foto e toda fonte vêm da própria página', async ({ visit }) => {
     const page = await visit();
-    const hosts = new Set<string>();
-    page.on('request', (request) => request.url().startsWith('data:') || hosts.add(new URL(request.url()).host));
+    const origins = new Set<string>();
+    page.on('request', (request) => request.url().startsWith('data:') || origins.add(new URL(request.url()).origin));
     await page.goto('/');
     for (const image of await page.getByRole('img').all()) {
         await image.scrollIntoViewIfNeeded();
         await expect(image).toHaveJSProperty('complete', true);
         expect(await image.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     }
-    expect([...hosts]).toEqual(['127.0.0.1:4766']);
+    expect([...origins]).toEqual(['http://127.0.0.1:4766']);
 });

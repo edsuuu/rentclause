@@ -18,6 +18,7 @@ test('o link do convite não chega ao locador em nenhuma resposta', async ({ sig
     await invitation.getByRole('button', { name: 'Reenviar' }).click();
     await expect.poll(() => Mailbox.lastInvitation(email)).not.toBe(tokens[0]);
     tokens.push(Mailbox.lastInvitation(email));
+    await expect(landlord.getByText(`Convite reenviado para ${email}`)).toBeVisible();
     await landlord.reload();
 
     const everything = (await Promise.all(received)).join('\n');
