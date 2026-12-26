@@ -153,7 +153,7 @@ test('provedor fora do ar vira aviso com nova tentativa, não tela quebrada', fu
         ->assertHasErrors('payment')
         ->assertSee('Gerando o Pix');
 
-    $this->travel(31)->seconds();
+    $this->travel(61)->seconds();
     $dashboard->call('openPayment')->assertHasNoErrors()->assertSee('Pix copia e cola');
 });
 

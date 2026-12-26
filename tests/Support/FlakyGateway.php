@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Domain\RefundStatus;
 use App\Exceptions\GatewayException;
 use App\Gateways\FakeGateway;
 use App\Gateways\PaymentGateway;
 use App\Gateways\ProviderPayment;
 use App\Gateways\WebhookNotice;
 use App\Models\PaymentRequest;
+use App\Models\Refund;
 use Illuminate\Http\Request;
 
 /**
@@ -24,6 +26,14 @@ final class FlakyGateway implements PaymentGateway
     public int $timeoutsBeforeCreate = 0;
 
     public int $findFailures = 0;
+
+    public int $cancelFailures = 0;
+
+    public int $refundRefusals = 0;
+
+    public int $timeoutsBeforeRefund = 0;
+
+    public int $timeoutsAfterRefund = 0;
 
     public function __construct(private readonly FakeGateway $gateway = new FakeGateway) {}
 
@@ -59,7 +69,7 @@ final class FlakyGateway implements PaymentGateway
         return $providerPayment;
     }
 
-    public function find(string $providerPaymentId): ?ProviderPayment
+    public function find(string $providerPaymentId, ?int $landlordId): ?ProviderPayment
     {
         if ($this->findFailures > 0) {
             $this->findFailures--;
@@ -70,9 +80,44 @@ final class FlakyGateway implements PaymentGateway
         return $this->gateway->find($providerPaymentId);
     }
 
-    public function findByReference(string $externalReference): ?ProviderPayment
+    public function findByReference(string $externalReference, ?int $landlordId): ?ProviderPayment
     {
         return $this->gateway->findByReference($externalReference);
+    }
+
+    public function cancel(string $providerPaymentId, ?int $landlordId): void
+    {
+        if ($this->cancelFailures > 0) {
+            $this->cancelFailures--;
+
+            throw new GatewayException('Tempo esgotado ao cancelar.');
+        }
+
+        $this->gateway->cancel($providerPaymentId);
+    }
+
+    public function refund(Refund $refund): RefundStatus
+    {
+        if ($this->refundRefusals > 0) {
+            $this->refundRefusals--;
+
+            throw new GatewayException('Saldo insuficiente.', wasRefused: true);
+        }
+
+        if ($this->timeoutsBeforeRefund > 0) {
+            $this->timeoutsBeforeRefund--;
+
+            throw new GatewayException('Tempo esgotado antes de estornar.');
+        }
+
+        $status = $this->gateway->refund($refund);
+        if ($this->timeoutsAfterRefund > 0) {
+            $this->timeoutsAfterRefund--;
+
+            throw new GatewayException('Tempo esgotado depois de estornar.');
+        }
+
+        return $status;
     }
 
     public function readWebhook(Request $request): WebhookNotice

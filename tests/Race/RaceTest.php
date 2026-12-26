@@ -4,18 +4,23 @@ declare(strict_types=1);
 
 use App\Domain\ChargeStatus;
 use App\Domain\LeaseStatus;
+use App\Domain\RefundStatus;
 use App\Gateways\FakeGateway;
 use App\Models\Charge;
 use App\Models\ChargeItem;
 use App\Models\Document;
 use App\Models\FakeCharge;
+use App\Models\FakeRefund;
 use App\Models\Lease;
 use App\Models\LeaseTerm;
+use App\Models\Notice;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
 use App\Models\PaymentRequest;
 use App\Models\Receipt;
+use App\Models\Refund;
 use App\Models\Signature;
+use App\Models\User;
 use App\Services\Billing\StartPayment;
 use App\Support\BusinessClock;
 use Illuminate\Database\Schema\Blueprint;
@@ -26,12 +31,12 @@ use Tests\Support\Rental;
 beforeEach(fn () => Race::prepare());
 afterEach(fn () => Race::cleanUp());
 
-function currentLease(): Lease
+function currentLease(?User $landlord = null): Lease
 {
     return Rental::active([
         'starts_on' => BusinessClock::today()->startOfMonth()->toDateString(),
         'ends_on' => BusinessClock::today()->addMonths(30)->toDateString(),
-    ]);
+    ], $landlord);
 }
 
 function leaseWithoutCharges(): Lease
@@ -82,6 +87,60 @@ test('as duas partes assinando juntas, várias vezes, ativam o contrato uma vez'
         ->and($lease->refresh()->status)->toBe(LeaseStatus::Active)
         ->and(Document::query()->count())->toBe(1)
         ->and(LeaseTerm::query()->count())->toBe(1);
+});
+
+test('20 pagamentos ao mesmo tempo, do mesmo locador, dão recibos de 1 a 20', function (): void {
+    $landlord = Rental::user('Locador de Teste');
+    $payments = [];
+    foreach (range(1, 20) as $number) {
+        $payments[] = Rental::payAtBank(currentLease($landlord)->charges()->sole());
+    }
+
+    expect(Race::run(20, 'pay', ['payments' => $payments]))->toBe(['ok' => 20])
+        ->and(Receipt::query()->where('landlord_id', $landlord->id)->orderBy('number')->pluck('number')->all())->toBe(range(1, 20))
+        ->and(Charge::query()->where('status', ChargeStatus::Paid)->count())->toBe(20)
+        ->and(Notice::query()->count())->toBe(20);
+});
+
+test('20 estornos parciais ao mesmo tempo não passam do pago', function (): void {
+    $charge = currentLease()->charges()->sole();
+    $payment = Rental::pay($charge)->payment()->sole();
+    $cents = intdiv($payment->amount_cents, 7);
+    $results = Race::run(20, 'refund', ['payment' => $payment->id, 'cents' => $cents, 'author' => $charge->landlordId()]);
+
+    expect($results)->toEqual(['devolveu' => 7, 'recusou' => 13])
+        ->and($payment->refresh()->refunded_cents)->toBe(7 * $cents)
+        ->and((int) Refund::query()->where('status', RefundStatus::Done)->sum('amount_cents'))->toBe(7 * $cents)
+        ->and((int) FakeRefund::query()->sum('amount_cents'))->toBe(7 * $cents)
+        ->and($charge->refresh()->settled_cents)->toBe($charge->total_cents - 7 * $cents);
+});
+
+test('20 baixas manuais ao mesmo tempo não passam do devido', function (): void {
+    $charge = currentLease()->charges()->sole();
+    $cents = intdiv($charge->total_cents, 5);
+    $results = Race::run(20, 'manual', ['charge' => $charge->id, 'cents' => $cents, 'author' => $charge->landlordId()]);
+
+    expect($results)->toEqual(['baixou' => 5, 'recusou' => 15])
+        ->and($charge->refresh()->settled_cents)->toBe(5 * $cents)
+        ->and(Receipt::query()->orderBy('number')->pluck('number')->all())->toBe(range(1, 5));
+});
+
+test('20 agendadores ao mesmo tempo enviam cada aviso uma vez', function (): void {
+    foreach (range(1, 3) as $number) {
+        $charge = currentLease()->charges()->sole();
+        $charge->update(['due_on' => BusinessClock::today()]);
+        Rental::pay($charge);
+    }
+    currentLease()->charges()->sole()->update(['due_on' => BusinessClock::today()]);
+    $results = Race::run(20, 'notices', []);
+
+    $sent = 0;
+    foreach ($results as $result => $processes) {
+        $sent += $processes * (int) mb_substr($result, mb_strlen('enviou:'));
+    }
+    expect($sent)->toBe(4)
+        ->and(Notice::query()->count())->toBe(4)
+        ->and(Notice::query()->whereNull('sent_at')->orWhere('attempts', '!=', 1)->count())->toBe(0);
 });
 
 /*

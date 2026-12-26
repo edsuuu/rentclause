@@ -4,29 +4,28 @@ declare(strict_types=1);
 
 namespace App\Services\Billing;
 
-use App\Domain\ChargeStatus;
 use App\Domain\PaymentRequestStatus;
 use App\Exceptions\GatewayException;
 use App\Gateways\PaymentGateway;
 use App\Gateways\ProviderPayment;
 use App\Gateways\WebhookNotice;
-use App\Models\Charge;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
 use App\Models\PaymentRequest;
 use App\Support\BusinessClock;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
  * Leva para cá o que o provedor diz agora. O aviso só aponta qual pagamento reler: valor, estado e data
- * vêm sempre da releitura.
+ * vêm sempre da releitura, e por isso a ordem dos avisos não importa.
  */
 final class PaymentSync
 {
     public function __construct(
         private readonly PaymentGateway $gateway,
-        private readonly IssueReceipt $issueReceipt,
+        private readonly SettleCharge $settleCharge,
+        private readonly RefundPayment $refundPayment,
+        private readonly CancelPaymentRequest $cancelPaymentRequest,
     ) {}
 
     /**
@@ -48,22 +47,24 @@ final class PaymentSync
             return;
         }
 
-        $this->syncProviderPayment($notice->providerPaymentId);
+        $this->syncProviderPayment($notice->providerPaymentId, $notice->landlordId);
         $event->update(['processed_at' => now()]);
     }
 
     /**
+     * @param  int|null  $landlordId  o dono da conta lida; a emissão precisa ser de uma cobrança dele
+     *
      * @throws GatewayException
      */
-    public function syncProviderPayment(string $providerPaymentId): void
+    public function syncProviderPayment(string $providerPaymentId, ?int $landlordId = null): void
     {
-        $providerPayment = $this->gateway->find($providerPaymentId);
+        $providerPayment = $this->gateway->find($providerPaymentId, $landlordId);
         if (is_null($providerPayment)) {
             throw new GatewayException("Pagamento {$providerPaymentId} não encontrado no provedor.");
         }
 
         $paymentRequest = PaymentRequest::query()->where('external_reference', $providerPayment->externalReference)->first();
-        if (is_null($paymentRequest)) {
+        if (is_null($paymentRequest) || (! is_null($landlordId) && $paymentRequest->charge()->firstOrFail()->landlordId() !== $landlordId)) {
             Log::channel('payments')->warning('[WARN] aviso de pagamento que não saiu daqui', ['provider_payment_id' => $providerPaymentId]);
 
             return;
@@ -74,19 +75,30 @@ final class PaymentSync
 
     /**
      * Liga a emissão reservada ao pagamento criado no provedor e aplica o estado dele, que já pode ser
-     * pago.
+     * pago. Se a emissão foi cancelada enquanto o provedor criava, o pagamento recém-criado cai também.
      */
     public function activate(PaymentRequest $paymentRequest, ProviderPayment $providerPayment): PaymentRequest
     {
-        PaymentRequest::query()
+        $affectedRows = PaymentRequest::query()
             ->whereKey($paymentRequest->id)
             ->where('status', PaymentRequestStatus::Reserved)
             ->update([
                 'status' => PaymentRequestStatus::Active,
                 'provider_payment_id' => $providerPayment->id,
                 'pix_code' => $providerPayment->pixCode,
+                'digitable_line' => $providerPayment->digitableLine,
             ]);
+
+        if ($affectedRows === 0) {
+            PaymentRequest::query()
+                ->whereKey($paymentRequest->id)
+                ->whereNull('open_charge_id')
+                ->where('status', '!=', PaymentRequestStatus::Paid)
+                ->update(['provider_payment_id' => $providerPayment->id, 'cancel_pending_since' => now()]);
+        }
+
         $this->apply($paymentRequest, $providerPayment);
+        $this->cancelPaymentRequest->atProvider($paymentRequest->id);
 
         return $paymentRequest->refresh();
     }
@@ -94,56 +106,33 @@ final class PaymentSync
     private function apply(PaymentRequest $paymentRequest, ProviderPayment $providerPayment): void
     {
         if ($providerPayment->status === PaymentRequestStatus::Paid) {
-            $this->recordPayment($paymentRequest, $providerPayment);
-
-            return;
-        }
-
-        if (in_array($providerPayment->status, [PaymentRequestStatus::Expired, PaymentRequestStatus::Canceled], true)) {
-            PaymentRequest::query()
-                ->whereKey($paymentRequest->id)
-                ->where('status', PaymentRequestStatus::Active)
-                ->update(['status' => $providerPayment->status, 'open_charge_id' => null]);
-        }
-    }
-
-    /**
-     * Repetido, atrasado ou em 40 processos, só a primeira inserção passa da chave única, e só ela dá a
-     * baixa e emite o recibo.
-     */
-    private function recordPayment(PaymentRequest $paymentRequest, ProviderPayment $providerPayment): void
-    {
-        DB::transaction(function () use ($paymentRequest, $providerPayment): void {
-            $insertedRows = Payment::query()->insertOrIgnore([
-                'charge_id' => $paymentRequest->charge_id,
-                'payment_request_id' => $paymentRequest->id,
-                'provider' => $paymentRequest->provider,
-                'provider_payment_id' => $providerPayment->id,
-                'amount_cents' => $providerPayment->amountCents,
-                'paid_at' => $providerPayment->paidAt ?? BusinessClock::now(),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-            if ($insertedRows === 0) {
-                return;
-            }
-
-            PaymentRequest::query()->whereKey($paymentRequest->id)->update([
-                'status' => PaymentRequestStatus::Paid,
-                'provider_payment_id' => $providerPayment->id,
-                'open_charge_id' => null,
-            ]);
-
-            $charge = Charge::query()->findOrFail($paymentRequest->charge_id);
-            if ($charge->payments()->sum('amount_cents') >= $charge->total_cents) {
-                Charge::query()->whereKey($charge->id)->where('status', ChargeStatus::Open)->update(['status' => ChargeStatus::Paid]);
-            }
-
+            $this->settleCharge->fromProvider(
+                $paymentRequest,
+                $providerPayment->id,
+                $providerPayment->amountCents,
+                $providerPayment->paidAt ?? BusinessClock::now(),
+            );
             $payment = Payment::query()
                 ->where('provider', $paymentRequest->provider)
                 ->where('provider_payment_id', $providerPayment->id)
                 ->firstOrFail();
-            $this->issueReceipt->issue($payment, $charge);
-        }, 3);
+            $this->refundPayment->syncFromProvider($payment, $providerPayment->refunds);
+
+            return;
+        }
+
+        if ($providerPayment->status === PaymentRequestStatus::Canceled) {
+            PaymentRequest::query()
+                ->whereKey($paymentRequest->id)
+                ->where('status', '!=', PaymentRequestStatus::Paid)
+                ->update(['status' => PaymentRequestStatus::Canceled, 'open_charge_id' => null, 'cancel_pending_since' => null]);
+
+            return;
+        }
+
+        // Vencida aqui não quer dizer morta lá: o Pix do Asaas aceita pagamento por meses.
+        if ($providerPayment->status === PaymentRequestStatus::Expired && ! is_null($paymentRequest->refresh()->open_charge_id)) {
+            $this->cancelPaymentRequest->forCharge($paymentRequest->charge_id, PaymentRequestStatus::Expired);
+        }
     }
 }

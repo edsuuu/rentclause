@@ -37,6 +37,14 @@ final class BusinessClock
     }
 
     /**
+     * Quando só se sabe o dia, vale o meio-dia de Brasília: o dia não muda na conversão para UTC.
+     */
+    public static function noonOf(string $date): CarbonImmutable
+    {
+        return CarbonImmutable::parse("{$date} 12:00", self::TIMEZONE)->utc();
+    }
+
+    /**
      * @param  string|null  $instant  no horário de Brasília; nulo volta ao relógio de verdade
      */
     public static function fix(?string $instant): void

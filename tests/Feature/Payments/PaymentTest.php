@@ -64,7 +64,7 @@ test('tempo esgotado depois de criar: a nova tentativa acha pela referência e n
         ->and(PaymentRequest::query()->sole()->status)->toBe(PaymentRequestStatus::Reserved)
         ->and(start($charge)->status)->toBe(PaymentRequestStatus::Reserved);
 
-    $this->travel(31)->seconds();
+    $this->travel(61)->seconds();
     $paymentRequest = start($charge);
 
     expect($paymentRequest->status)->toBe(PaymentRequestStatus::Active)
@@ -80,7 +80,7 @@ test('tempo esgotado antes de criar: a nova tentativa cria uma', function (): vo
     $charge = charge();
 
     expect(fn () => start($charge))->toThrow(GatewayException::class);
-    $this->travel(31)->seconds();
+    $this->travel(61)->seconds();
 
     expect(start($charge)->status)->toBe(PaymentRequestStatus::Active)
         ->and($gateway->creations)->toBe(1)

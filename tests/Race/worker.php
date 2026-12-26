@@ -2,13 +2,20 @@
 
 declare(strict_types=1);
 
+use App\Exceptions\PaymentException;
 use App\Gateways\FakeGateway;
 use App\Models\Charge;
 use App\Models\Lease;
 use App\Models\LeaseVersion;
+use App\Models\Payment;
 use App\Models\User;
 use App\Services\Billing\GenerateCharges;
+use App\Services\Billing\PaymentSync;
+use App\Services\Billing\RecordManualPayment;
+use App\Services\Billing\RefundPayment;
 use App\Services\Billing\StartPayment;
+use App\Services\Notices\SendNotices;
+use App\Support\BusinessClock;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +54,42 @@ $sign = function () use ($arguments, $number): string {
     return $user->name.':'.Rental::sign(LeaseVersion::query()->findOrFail($arguments['version']), $user)->id;
 };
 
+// Cada processo paga a cobrança de um contrato, todos do mesmo locador.
+$pay = function () use ($arguments, $number): string {
+    app(PaymentSync::class)->syncProviderPayment($arguments['payments'][$number - 1]);
+
+    return 'ok';
+};
+
+$refund = function () use ($arguments): string {
+    try {
+        $payment = Payment::query()->findOrFail($arguments['payment']);
+        app(RefundPayment::class)->refund($payment, $arguments['cents'], 'Corrida', User::query()->findOrFail($arguments['author']));
+
+        return 'devolveu';
+    } catch (PaymentException) {
+        return 'recusou';
+    }
+};
+
+$manual = function () use ($arguments): string {
+    try {
+        $author = User::query()->findOrFail($arguments['author']);
+        app(RecordManualPayment::class)->record(Charge::query()->findOrFail($arguments['charge']), $arguments['cents'], BusinessClock::today(), 'Corrida', $author);
+
+        return 'baixou';
+    } catch (PaymentException) {
+        return 'recusou';
+    }
+};
+
+$notices = fn (): string => 'enviou:'.app(SendNotices::class)->run()['sent'];
+
 echo match ($argv[1]) {
+    'pay' => $pay(),
+    'refund' => $refund(),
+    'manual' => $manual(),
+    'notices' => $notices(),
     'generate' => $generate(),
     'start' => $start(),
     'webhook' => $deliver(),

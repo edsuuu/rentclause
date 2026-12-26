@@ -9,12 +9,22 @@ return [
         'provider' => env('PAYMENT_PROVIDER', 'fake'),
         'webhooks_per_minute' => (int) env('WEBHOOKS_PER_MINUTE', 600),
 
-        // Depois deste tempo, outra chamada assume a emissão sem resposta. Precisa ser maior que o tempo
-        // limite da chamada ao provedor, ou as duas criariam o pagamento.
-        'reservation_seconds' => 30,
+        // Depois deste tempo, outra chamada assume a emissão sem resposta. Precisa ser maior que a soma dos
+        // tempos limite das chamadas ao provedor, ou as duas criariam o pagamento.
+        'reservation_seconds' => 60,
 
         'fake' => [
             'webhook_tolerance_seconds' => 300,
+
+            // normal, dropped (paga e derruba o aviso) ou out-of-order (avisos fora de ordem).
+            'notices' => env('FAKE_NOTICES', 'normal'),
+        ],
+
+        // Só com PAYMENT_PROVIDER=asaas. A chave de cada locador fica cifrada em payment_accounts.
+        'asaas' => [
+            'url' => env('ASAAS_URL'),
+            'user_agent' => env('ASAAS_USER_AGENT'),
+            'timeout_seconds' => 8,
         ],
     ],
 

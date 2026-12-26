@@ -154,6 +154,27 @@ final class Rental
     }
 
     /**
+     * Contrato de 1º de janeiro de 2027 com multa de 2% e juros de 1% ao mês. Vence todo dia 5.
+     *
+     * @param  array<string, int|string>  $changes
+     */
+    public static function withLateFees(array $changes = [], ?User $landlord = null): Lease
+    {
+        return self::active(['fine_basis_points' => 200, 'monthly_interest_basis_points' => 100, ...$changes], $landlord);
+    }
+
+    /**
+     * Paga no simulador, sem entregar o aviso, e devolve o identificador do pagamento.
+     */
+    public static function payAtBank(Charge $charge, ?int $partialCents = null): string
+    {
+        $paymentId = (string) app(StartPayment::class)->start($charge, $partialCents)->provider_payment_id;
+        app(FakeGateway::class)->pay($paymentId);
+
+        return $paymentId;
+    }
+
+    /**
      * CPF com dígito válido, numa faixa que não é de ninguém.
      */
     public static function cpf(int $number): string

@@ -10,7 +10,6 @@ use App\Gateways\FakeGateway;
 use App\Gateways\ProviderPayment;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Str;
 use JsonException;
 
 /**
@@ -45,13 +44,14 @@ final class SimulatorController
             return $response->withErrors(['payment' => 'Este Pix já foi pago ou venceu.']);
         }
 
-        $delivery = app()->call(WebhookController::class, [
-            'request' => $gateway->signedNotice($providerPayment->id, (string) Str::uuid()),
-        ]);
+        foreach ($gateway->notices($providerPayment->id) as $notice) {
+            $delivery = app()->call(WebhookController::class, ['request' => $notice]);
+            if ($delivery->getStatusCode() !== 200) {
+                return $response->withErrors(['payment' => 'O pagamento foi feito, mas o aviso não foi processado.']);
+            }
+        }
 
-        return $delivery->getStatusCode() === 200
-            ? $response
-            : $response->withErrors(['payment' => 'O pagamento foi feito, mas o aviso não foi processado.']);
+        return $response;
     }
 
     private function providerPayment(FakeGateway $gateway, string $providerPaymentId): ProviderPayment
