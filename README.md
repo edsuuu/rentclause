@@ -39,7 +39,7 @@ Todas as contas de exemplo têm a senha `senha de teste`.
 | E-mail | O que ver |
 |---|---|
 | `locador@example.com` | Locador com um contrato em andamento e um imóvel livre |
-| `locatario@example.com` | Locatário ainda sem contrato |
+| `locatario@example.com` | Conta nova: vira locatário quando receber o primeiro contrato |
 | `moradora@example.com` | Locatária com aluguel a pagar |
 | `locadora@example.com` e `inquilino@example.com` | Contrato reajustado, aditivo e acerto final |
 | `fiador@example.com` | Fiador com contrato para ler e assinar |
@@ -47,9 +47,9 @@ Todas as contas de exemplo têm a senha `senha de teste`.
 
 O caminho completo, em cinco minutos, com dois navegadores (ou uma janela normal e uma anônima):
 
-1. Entre como `locador@example.com` num deles e como `locatario@example.com` no outro.
-2. No locador, clique em **Novo contrato**, escolha o imóvel livre, escreva `locatario@example.com` e o aluguel. Salve e clique em **Enviar para assinatura**. Assine repetindo a senha.
-3. No locatário, clique em **Ler e assinar**, confira e assine. O contrato fica ativo e a primeira cobrança nasce.
+1. Entre como `locador@example.com` num deles.
+2. Clique em **Novo contrato**, escolha o apartamento livre, escreva `locatario@example.com` e o valor do aluguel. Clique em **Salvar rascunho** e em **Enviar para assinatura**. Assine repetindo a senha.
+3. No outro navegador, entre como `locatario@example.com`, clique em **Ler e assinar**, confira e assine. O contrato fica ativo e a primeira cobrança nasce.
 4. Em **Aluguel**, o locatário abre o simulador de pagamento e paga.
 5. Olhe o painel do locador sem recarregar: o mês recebe o carimbo, e o recibo aparece nas duas áreas.
 

@@ -30,7 +30,10 @@ function expectExample(string $name, TestResponse $response): void
         file_put_contents($path, $body);
     }
 
-    expect($body)->toBe((string) file_get_contents($path), "docs/api/examples/{$name}.json não é mais o que a API responde");
+    // PostgreSQL e MySQL não voltam a numeração quando o teste desfaz a transação: o número do registro não conta.
+    $withoutIds = fn (string $json): string => (string) preg_replace('/"((?:\w+_)?id)": \d+/', '"$1": 1', $json);
+
+    expect($withoutIds($body))->toBe($withoutIds((string) file_get_contents($path)), "docs/api/examples/{$name}.json não é mais o que a API responde");
 }
 
 /**
@@ -72,7 +75,7 @@ test('os exemplos da API são as respostas de verdade', function (): void {
     expectExample('leases', $this->getJson('/api/v1/leases')->assertOk());
     expectExample('lease', $this->getJson("/api/v1/leases/{$lease->id}")->assertOk());
     expectExample('devices', $this->getJson('/api/v1/devices')->assertOk());
-    expectExample('error-not-found', $this->getJson('/api/v1/charges/999')->assertNotFound());
+    expectExample('error-not-found', $this->getJson('/api/v1/charges/999999')->assertNotFound());
     expectExample('error-payment', $this->postJson("/api/v1/charges/{$january->id}/payment")->assertUnprocessable());
     expectExample('error-validation', $this->postJson('/api/v1/auth/token')->assertUnprocessable());
 
