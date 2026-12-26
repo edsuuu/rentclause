@@ -83,6 +83,27 @@ final class DraftLease
     }
 
     /**
+     * O que dá para conferir antes de saber quem é o locatário. O convite usa também.
+     *
+     * @param  array<string, mixed>  $terms
+     *
+     * @throws LeaseException
+     * @throws LeaseRuleViolation
+     */
+    public function assertTerms(array $terms): void
+    {
+        if ($terms['ends_on'] <= $terms['starts_on']) {
+            throw new LeaseException('O fim do contrato precisa ser depois do começo.');
+        }
+
+        if ($terms['discount_cents'] >= $terms['rent_cents'] + $terms['condo_fee_cents'] + $terms['property_tax_cents']) {
+            throw new LeaseException('O desconto precisa ser menor que a soma dos valores do mês.');
+        }
+
+        LeaseRules::assertBillingMode(BillingMode::from($terms['billing_mode']), GuaranteeType::from($terms['guarantee_type']));
+    }
+
+    /**
      * @param  array<string, mixed>  $terms
      *
      * @throws LeaseException
@@ -96,15 +117,7 @@ final class DraftLease
             throw new LeaseException('O locatário precisa ser outra pessoa.');
         }
 
-        if ($terms['ends_on'] <= $terms['starts_on']) {
-            throw new LeaseException('O fim do contrato precisa ser depois do começo.');
-        }
-
-        if ($terms['discount_cents'] >= $terms['rent_cents'] + $terms['condo_fee_cents'] + $terms['property_tax_cents']) {
-            throw new LeaseException('O desconto precisa ser menor que a soma dos valores do mês.');
-        }
-
-        LeaseRules::assertBillingMode(BillingMode::from($terms['billing_mode']), GuaranteeType::from($terms['guarantee_type']));
+        $this->assertTerms($terms);
 
         $content = [
             'template' => ContractTemplate::VERSION,

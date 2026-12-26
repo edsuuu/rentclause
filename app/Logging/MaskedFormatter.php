@@ -18,6 +18,7 @@ final class MaskedFormatter extends LineFormatter
 
     private const array SECRET_PATTERNS = [
         '/Bearer\s+[^\s"\']+/i',
+        '#/(?:convite|nova-senha)/[^\s"\']+#',
         '/\b\d+\|[A-Za-z0-9]{40,}/',
         '/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/',
         '/(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/',

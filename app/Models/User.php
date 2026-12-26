@@ -34,6 +34,22 @@ final class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Aceitou um convite, mas o contrato ainda é rascunho do locador.
+     */
+    public function isInvited(): bool
+    {
+        return $this->acceptedInvitations()->exists();
+    }
+
+    /**
+     * @return HasMany<Invitation, $this>
+     */
+    public function acceptedInvitations(): HasMany
+    {
+        return $this->hasMany(Invitation::class);
+    }
+
+    /**
      * @return HasMany<Property, $this>
      */
     public function properties(): HasMany
