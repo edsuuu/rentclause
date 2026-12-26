@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Landlord\Leases;
 
 use App\Domain\Money;
+use App\Domain\Settlement as SettlementStatement;
 use App\Domain\SettlementStatus;
 use App\Exceptions\LeaseException;
 use App\Livewire\Concerns\ReadsAmounts;
@@ -35,13 +36,19 @@ final class Settlement extends Component
     public string $deposit = '';
 
     /**
+     * Quem envia de novo parte do que já enviou, sem redigitar.
+     *
      * @throws JsonException
      */
     public function mount(Lease $lease, SendSettlement $sendSettlement): void
     {
         Gate::authorize('settle', $lease);
         $this->leaseId = $lease->id;
-        $this->deposit = $this->inputAmount($sendSettlement->originalDepositCents($lease));
+        $sent = $lease->settlement()->firstOrFail()->statement();
+        $amounts = array_column($sent['items'] ?? [], 'amount_cents', 'description');
+        $this->repairs = $this->inputAmount($amounts[SettlementStatement::REPAIRS] ?? 0);
+        $this->repairsNote = $sent['repairs_note'] ?? '';
+        $this->deposit = $this->inputAmount(abs((int) ($amounts[SettlementStatement::DEPOSIT] ?? $sendSettlement->originalDepositCents($lease))));
     }
 
     /**

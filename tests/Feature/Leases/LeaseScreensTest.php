@@ -180,7 +180,8 @@ test('encerrar pela tela recusa a retomada no prazo e leva ao acerto, que o loca
         ->call('dispute')->assertHasErrors('reason')
         ->set('reason', 'A sala já estava assim')->call('dispute')->assertRedirect(route('tenant.leases.settlement', $lease));
     expect($lease->settlement()->sole()->status)->toBe(SettlementStatus::Disputed);
-    Livewire::actingAs($landlord)->test(Landlord\Leases\Settlement::class, ['lease' => $lease])->assertSee('A sala já estava assim');
+    Livewire::actingAs($landlord)->test(Landlord\Leases\Settlement::class, ['lease' => $lease])->assertSee('A sala já estava assim')
+        ->assertSet('repairs', '200,00')->assertSet('repairsNote', 'Pintura da sala')->assertSet('deposit', '3.752,40');
 });
 
 test('aceitar pela tela vale para a conta que estava aberta', function (): void {

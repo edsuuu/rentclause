@@ -9,6 +9,10 @@ namespace App\Domain;
  */
 final readonly class Settlement
 {
+    public const string REPAIRS = 'Reparos';
+
+    public const string DEPOSIT = 'Caução, com o rendimento da poupança (Lei 8.245/1991, art. 38, § 2º)';
+
     /**
      * @param  array<string, int>  $openCharges  mês de uso => valor do dia, com multa e juros
      */
@@ -37,8 +41,8 @@ final readonly class Settlement
             'Pago por mês posterior à entrega das chaves' => -$this->paidAfterKeysCents,
             'Multa por sair antes do prazo, proporcional (Lei 8.245/1991, art. 4º)' => $this->exitFineCents,
             'Um mês pela falta do aviso de 30 dias (Lei 8.245/1991, art. 6º, parágrafo único)' => $this->missingNoticeCents,
-            'Reparos' => $this->repairsCents,
-            'Caução, com o rendimento da poupança (Lei 8.245/1991, art. 38, § 2º)' => -$this->depositCents,
+            self::REPAIRS => $this->repairsCents,
+            self::DEPOSIT => -$this->depositCents,
         ] as $description => $cents) {
             if ($cents !== 0) {
                 $items[] = ['description' => $description, 'amount_cents' => $cents];
