@@ -42,6 +42,7 @@ test('os arquivos de um repositório público existem', function (string $path):
 test('nenhum arquivo versionado tem caminho pessoal, e-mail de verdade ou segredo', function (): void {
     $forbidden = [
         'caminho pessoal' => '#/(Users|home)/[a-z][a-z0-9_-]+/#',
+        'pasta de fora do repositório' => '#\.\./programa/#',
         'chave privada' => '/-----BEGIN [A-Z ]*PRIVATE KEY-----/',
         'chave do Laravel' => '#base64:[A-Za-z0-9+/]{43}=#',
         'chave do Asaas' => '/\$aact_(prod|hmlg)_[A-Za-z0-9]{8}/',

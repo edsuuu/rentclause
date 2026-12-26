@@ -2,8 +2,6 @@
 
 Aluguel de imóvel residencial do contrato ao recibo, com uma área para o locador e outra para o locatário, na web, com a mesma conta.
 
-O pedido do dono está em `../programa/pedidos/rentclause.md` e vale mais que este documento.
-
 ## Para quem é
 
 - **Locador:** pessoa que aluga um ou mais imóveis próprios, sem imobiliária. Quer saber quem pagou, quem deve, quanto entra no mês e o que vence. Pode chamar um administrador com permissão limitada.
@@ -32,7 +30,7 @@ Cada um se confere com sim ou não. O comando ou a evidência vai para `docs/val
 ### Imóvel, convite e administrador
 
 4. O locador cadastra vários imóveis, com endereço e fotos. Foto falsa, grande demais ou SVG é recusada; a aceita é regravada.
-5. O convite ao locatário e ao fiador vai só para o e-mail do convidado, por link com validade de 7 dias e uso único. O link não aparece em nenhuma tela nem resposta para o locador. Quem aceita cria a conta ou entra na que já tem, e a conta tem de ser a do e-mail convidado: abrir o link confirma esse e-mail. Link vencido, usado ou de outro e-mail é recusado.
+5. O convite ao locatário e ao fiador vai só para o e-mail do convidado, por link com validade de 7 dias e uso único. O link não aparece em nenhuma tela nem resposta para o locador, e o nome e o CPF do locatário só aparecem para ele depois do aceite. Quem aceita cria a conta ou entra na que já tem, e a conta tem de ser a do e-mail convidado: abrir o link confirma esse e-mail. Link vencido, usado ou de outro e-mail é recusado.
 6. O locador chama um administrador e escolhe o que ele pode: ver o financeiro, cuidar de chamados, cuidar de contratos. Fora da permissão, a resposta é 404. O locador revoga quando quiser.
 
 ### Contrato

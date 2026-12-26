@@ -18,7 +18,7 @@ Decisão tomada durante uma tarefa continua indo para `docs/decisions/T<n>.md`.
 | 6 | Contrato enviado com erro não tinha saída | Critério 8; fluxo "Contrato"; T5 (`CancelVersion`, `DeclineVersion`, período cruzado) |
 | 7 | Chave de `notices` engolia avisos | Critério 26; decisão 9; T3 (`dedupe_key`) e T5 (aviso de reajuste) |
 | 8 | Tarefas paralelas disputando arquivos | Plano, regras globais e tabela de donos na seção dos pares |
-| 9 | Provas da T6 e da T7 com caminho errado para `vez` | Plano, definição de `HEAVY` e as duas provas, agora da raiz |
+| 9 | Provas da T6 e da T7 com caminho errado | Plano, as duas provas, agora da raiz |
 | 10 | Compilação do aplicativo só atacada no fim | Critério 48; decisão 12; primeiro passo da T6 |
 | 11 | Fiador casado | Critério 9; decisão 6; T5. Art. 1.647, III, e art. 1.649 conferidos no Planalto |
 
@@ -55,4 +55,3 @@ O dono cortou os aplicativos de Android e iOS. O que falta do plano foi redividi
 | Foto de vistoria repetida | `client_uuid` única; nada | Nada: a chave existia para a fila do aplicativo sem internet. Na web, o botão trava enquanto envia |
 | Contraste | Conferir a olho; `@axe-core/playwright` | `@axe-core/playwright`, em versão exata, só no teste. É a única dependência nova |
 | Alvo de toque | 24 px do critério 39; 44 px | 44 px em toda tela, 48 px na área do locatário |
-| Comando pesado | `vez pesado 3` do plano; `vez pesado 1` | `python3 ../programa/bin/vez pesado 1 <comando>` para instalação, build e suíte de testes |

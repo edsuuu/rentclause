@@ -37,9 +37,8 @@ O histórico foi conferido: sem chave, sem e-mail pessoal e sem caminho do seu c
    git log --all --format='%an <%ae>' | sort -u
    ```
 
-2. Decida sobre `docs/plano.md`, `docs/objetivo.md` e `docs/decisoes.md`. Eles citam `../programa/`, uma pasta do seu computador que ninguém mais tem. Não há segredo nisso, mas confunde quem lê.
-3. Junte `work/web` na `main`, que é o que as pessoas vão ver e clonar.
-4. Ligue **Settings, Advanced Security, Private vulnerability reporting**. `SECURITY.md` conta com isso.
+2. Junte `work/web` na `main`, que é o que as pessoas vão ver e clonar.
+3. Ligue **Settings, Advanced Security, Private vulnerability reporting**. `SECURITY.md` conta com isso.
 
 ## 4. Publicar a página
 

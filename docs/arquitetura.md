@@ -1,6 +1,6 @@
 # rentclause: arquitetura
 
-O pedido do dono (`../programa/pedidos/rentclause.md`) vale mais que este documento. Os critérios numerados estão em `docs/objetivo.md`; o que cada tarefa entrega, em `docs/plano.md`.
+Os critérios numerados estão em `docs/objetivo.md`; o que cada tarefa entrega, em `docs/plano.md`.
 
 ## Visão geral
 
@@ -176,6 +176,7 @@ O acerto é outro registro, com a resposta do locatário: sem resposta, aceito o
 | Trocar o número na URL ou na API | Política em toda rota, consulta a partir da pessoa, 404, matriz de acesso |
 | Aviso de pagamento forjado ou repetido | Assinatura ou token conferido, releitura no provedor, chave única do evento |
 | Locador assina no lugar do locatário ou do fiador | Convite só por e-mail, link nunca mostrado a quem convidou, assinatura só com e-mail confirmado, data da confirmação na trilha. Não confere documento, e a tela diz isso |
+| Descobrir o nome ou o CPF de alguém pelo e-mail | Todo locatário entra por convite: o rascunho, com os dados dele, só nasce no aceite. A resposta ao locador não diz se o e-mail já tem conta |
 | Cobrança antecipada ou retomada no meio do prazo | `LeaseRules` recusa, citando o artigo |
 | Valor adulterado no navegador | O servidor ignora valor recebido e recalcula |
 | Arquivo malicioso | Só JPEG, PNG e WebP, com limite de tamanho; a imagem é regravada (some o que não é imagem); SVG recusado; nome gerado; disco privado, sem URL pública |
