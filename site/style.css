@@ -1,0 +1,494 @@
+@font-face {
+    font-family: 'Fraunces';
+    src: url('fonts/fraunces.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+:root {
+    color-scheme: light dark;
+    --page: light-dark(#f4ecd8, #0b1a14);
+    --paper: light-dark(#fbf6e9, #12261d);
+    --ink: light-dark(#1c1a14, #f4ecd8);
+    --soft: light-dark(#4f4a3c, #c9bfa5);
+    --rule: light-dark(#d9cba8, #2a4335);
+    --bottle: light-dark(#1b4332, #7fc8a0);
+    --on-bottle: light-dark(#fbf6e9, #0b1a14);
+    --brass: light-dark(#b08d3c, #d4b25a);
+    --focus: light-dark(#7a5f1e, #d4b25a);
+    --cabinet: light-dark(#1b4332, #163a2b);
+    --on-cabinet: #fbf6e9;
+    --title: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+    --gutter: clamp(1rem, 4vw, 5rem);
+    font-size: 112.5%;
+    text-size-adjust: 100%;
+    -webkit-text-size-adjust: 100%;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    line-height: 1.55;
+    overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3 {
+    font-family: var(--title);
+    font-weight: 600;
+    line-height: 1.12;
+    text-wrap: balance;
+}
+
+h1 {
+    font-size: clamp(2.3rem, 1.4rem + 3.6vw, 5rem);
+    letter-spacing: -0.025em;
+}
+
+h2 {
+    font-size: clamp(1.7rem, 1.3rem + 1.6vw, 2.9rem);
+    letter-spacing: -0.015em;
+}
+
+h3 {
+    font-size: clamp(1.35rem, 1.2rem + 0.7vw, 1.9rem);
+}
+
+p {
+    max-width: 60ch;
+}
+
+ol,
+ul {
+    padding: 0;
+    list-style: none;
+}
+
+img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+}
+
+a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    color: var(--bottle);
+    text-decoration-color: var(--brass);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.25em;
+}
+
+a:hover {
+    text-decoration-color: currentColor;
+}
+
+:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+    border-radius: 2px;
+}
+
+main:focus {
+    outline: none;
+}
+
+.soft {
+    color: var(--soft);
+}
+
+.skip {
+    position: absolute;
+    top: -5rem;
+    left: 0.5rem;
+    z-index: 1;
+    padding: 0 1rem;
+    background: var(--paper);
+}
+
+.skip:focus {
+    top: 0.5rem;
+}
+
+.top {
+    --focus: #d4b25a;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 1.5rem;
+    padding: 0.5rem var(--gutter);
+    background: var(--cabinet);
+    color: var(--on-cabinet);
+}
+
+.top nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+}
+
+.top a {
+    color: inherit;
+    text-decoration-color: transparent;
+}
+
+.top a:hover {
+    text-decoration-color: #d4b25a;
+}
+
+.brand {
+    font-family: var(--title);
+    font-size: 1.35rem;
+    font-weight: 600;
+}
+
+.opening {
+    display: grid;
+    align-items: center;
+    gap: 2.5rem clamp(2rem, 5vw, 6rem);
+    padding: clamp(2rem, 5vw, 4.5rem) var(--gutter);
+}
+
+.opening-text {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.opening-text > p:first-of-type {
+    font-size: 1.2rem;
+}
+
+.simulated {
+    padding: 0.5rem;
+    background: repeating-linear-gradient(-45deg, #b08d3c 0 0.6rem, #1c1a14 0.6rem 1.2rem);
+}
+
+.simulated > span {
+    display: block;
+    padding: 0.75rem 1rem;
+    background: var(--paper);
+    font-weight: 600;
+}
+
+.button {
+    justify-content: center;
+    padding: 0.7rem 1.6rem;
+    border-radius: 3px;
+    background: var(--bottle);
+    color: var(--on-bottle);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.button:hover {
+    text-decoration: underline;
+}
+
+.sheet {
+    --fold: 2.8rem;
+    container-type: inline-size;
+    position: relative;
+    display: grid;
+    gap: 0.9rem;
+    padding: clamp(1.1rem, 2.5vw, 2.2rem);
+    background: var(--paper);
+    filter: drop-shadow(0 1px 1px rgb(28 26 20 / 0.25)) drop-shadow(0 14px 24px rgb(28 26 20 / 0.16));
+}
+
+.sheet::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    border: calc(var(--fold) / 2) solid;
+    border-color: var(--page) var(--page) var(--rule) var(--rule);
+}
+
+.sheet > p:first-child {
+    padding-right: var(--fold);
+}
+
+.facts > div {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.4rem 0;
+    border-top: 1px solid var(--rule);
+}
+
+.facts dt {
+    color: var(--soft);
+}
+
+.facts dd {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.signatures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: 0.75rem 1.25rem;
+    color: var(--soft);
+}
+
+.hand {
+    display: block;
+    border-bottom: 2px solid var(--ink);
+    color: var(--ink);
+    font-family: var(--title);
+    font-size: 1.2rem;
+}
+
+.rack {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 0.6rem;
+}
+
+.rack li {
+    position: relative;
+    padding: 1.5rem 0.2rem 0;
+}
+
+.rack li::before {
+    content: '';
+    position: absolute;
+    inset: 0.5rem 0 auto;
+    height: 5px;
+    background: var(--brass);
+}
+
+.tag {
+    position: relative;
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: 0.2rem;
+    height: 100%;
+    min-height: 5.6rem;
+    padding: 1.4rem 0.1rem 0.5rem;
+    border: 2px dashed var(--soft);
+    border-radius: 1.3rem;
+    color: var(--soft);
+    font-size: 0.85rem;
+    line-height: 1.2;
+    text-align: center;
+}
+
+.tag::before {
+    content: '';
+    position: absolute;
+    top: -1.5rem;
+    left: 50%;
+    width: 1.1rem;
+    height: 2.4rem;
+    border: 3px solid var(--brass);
+    border-radius: 999px;
+    translate: -50% 0;
+}
+
+.tag b {
+    font-family: var(--title);
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+
+.tag.open,
+.tag.paid {
+    border-style: solid;
+    color: var(--ink);
+}
+
+.tag.paid {
+    border-color: var(--bottle);
+}
+
+.stamp {
+    padding: 0.05rem 0.35rem;
+    border: 3px double var(--bottle);
+    border-radius: 3px;
+    color: var(--bottle);
+    font-size: 0.95rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    rotate: -8deg;
+}
+
+.path {
+    display: grid;
+    gap: clamp(2.5rem, 6vw, 5.5rem);
+    padding: clamp(2.5rem, 6vw, 5rem) var(--gutter);
+    border-top: 5px solid var(--brass);
+}
+
+.step {
+    display: grid;
+    align-items: center;
+    gap: 1.5rem clamp(2rem, 5vw, 6rem);
+}
+
+.step > div {
+    display: grid;
+    gap: 0.9rem;
+}
+
+.step > img {
+    justify-self: center;
+}
+
+.limits {
+    --focus: #d4b25a;
+    display: grid;
+    gap: 2rem;
+    padding: clamp(2.5rem, 6vw, 5rem) var(--gutter);
+    background: var(--cabinet);
+    color: var(--on-cabinet);
+}
+
+.limits dl {
+    display: grid;
+    gap: 1.5rem clamp(2rem, 4vw, 4rem);
+}
+
+.limits dl > div {
+    padding-top: 1rem;
+    border-top: 5px solid #d4b25a;
+}
+
+.limits dt {
+    font-family: var(--title);
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+.install {
+    display: grid;
+    align-items: center;
+    gap: 1.5rem clamp(2rem, 5vw, 6rem);
+    padding: clamp(2.5rem, 6vw, 5rem) var(--gutter);
+}
+
+.install > div {
+    display: grid;
+    gap: 0.9rem;
+}
+
+pre {
+    min-width: 0;
+    padding: 1.25rem;
+    overflow-x: auto;
+    border: 2px solid var(--ink);
+    background: var(--paper);
+    line-height: 1.8;
+}
+
+code {
+    font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+    font-size: 0.95rem;
+}
+
+footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 2rem;
+    padding: 1.5rem var(--gutter);
+    border-top: 1px solid var(--rule);
+}
+
+@container (min-width: 26rem) {
+    .rack {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@container (min-width: 32rem) {
+    .rack {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 30rem) {
+    .phones {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .phones > div {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (min-width: 60rem) {
+    .opening {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    }
+
+    .step,
+    .install {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+
+    .step:nth-of-type(even):not(.phones) {
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+
+    .step:nth-of-type(even):not(.phones) > img {
+        order: -1;
+    }
+
+    .phones {
+        grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1.5fr));
+    }
+
+    .phones > div {
+        grid-column: auto;
+    }
+
+    .limits dl {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* O estado final é o que está escrito acima: sem animação, os meses já aparecem carimbados. */
+@media (prefers-reduced-motion: no-preference) {
+    .paid .stamp {
+        animation: stamp 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+    }
+
+    .rack li:nth-child(1) .stamp { animation-delay: 0.6s; }
+    .rack li:nth-child(2) .stamp { animation-delay: 1.1s; }
+    .rack li:nth-child(3) .stamp { animation-delay: 1.6s; }
+    .rack li:nth-child(4) .stamp { animation-delay: 2.1s; }
+    .rack li:nth-child(5) .stamp { animation-delay: 2.6s; }
+
+    @keyframes stamp {
+        from {
+            opacity: 0;
+            scale: 2.2;
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+}
