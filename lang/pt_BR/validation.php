@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'uploaded' => 'O envio de :attribute falhou. Use JPEG, PNG ou WebP de até 10 MB.',
+    'uploaded' => 'O envio falhou. Use JPEG, PNG ou WebP de até 10 MB e tente de novo.',
     'required' => 'Preencha :attribute.',
     'accepted' => 'Marque :attribute.',
     'string' => 'O campo :attribute precisa ser texto.',
