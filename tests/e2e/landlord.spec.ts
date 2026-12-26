@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { Flow } from './support/flow';
 import { Mailbox } from './support/mailbox';
 import { ScreenMatrix } from './support/matrix';
 import { Screens } from './support/screens';
@@ -86,7 +86,8 @@ test('o mês recebe o carimbo sozinho quando o pagamento chega', async ({ signIn
     await landlord.evaluate(() => document.documentElement.setAttribute('data-same-page', 'true'));
 
     const tenant = await signIn('pagante@example.com');
-    await pay(tenant);
+    await tenant.goto('/locatario');
+    await Flow.pay(tenant);
 
     await expect(landlord.getByTestId(testId)).toHaveAttribute('data-state', 'paid');
     await expect(landlord.getByTestId(testId)).toContainText('Pago');
@@ -103,12 +104,3 @@ test('sem JavaScript o painel e o contrato continuam legíveis', async ({ signIn
     await landlord.getByRole('link', { name: 'Abrir contrato' }).click();
     await expect(landlord.getByRole('heading', { name: 'Contrato de locação de imóvel residencial' })).toBeVisible();
 });
-
-async function pay(tenant: Page): Promise<void> {
-    await tenant.goto('/locatario');
-    const popup = tenant.waitForEvent('popup');
-    await tenant.getByRole('link', { name: 'Abrir o simulador de pagamento' }).click();
-    const simulator = await popup;
-    await simulator.getByRole('button', { name: 'Pagar no simulador' }).click();
-    await expect(simulator.getByText('Pagamento simulado concluído.')).toBeVisible();
-}

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from '@playwright/test';
 
 const port = process.env.E2E_PORT ?? '4761';
+const sitePort = '4766';
 const media = process.env.MEDIA;
 if (media !== undefined && process.env.MEDIA_GROUPS === undefined) {
     // npm run shots -- landlord tenant: os grupos chegam na linha de comando, e os processos do teste só veem o ambiente.
@@ -43,13 +44,19 @@ export default defineConfig({
         trace: 'retain-on-failure',
     },
     projects: media === undefined ? engines : engines.slice(0, 1),
-    webServer: {
-        command: `node tests/e2e/support/server.ts ${port}`,
+    webServer: [{
+        command: `node tests/e2e/support/serve.ts ${port}`,
         url: `http://127.0.0.1:${port}/up`,
         reuseExistingServer: false,
         gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
         timeout: 180_000,
         stdout: 'ignore',
         stderr: 'pipe',
-    },
+    }, {
+        command: `php -S 127.0.0.1:${sitePort} -t site`,
+        url: `http://127.0.0.1:${sitePort}/`,
+        reuseExistingServer: false,
+        stdout: 'ignore',
+        stderr: 'ignore',
+    }],
 });

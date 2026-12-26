@@ -1,0 +1,48 @@
+import { devices } from '@playwright/test';
+import { Flow } from '../support/flow';
+import { expect, test } from '../support/test';
+
+const PROPERTY = 'Apartamento 32 do Edifício Aroeira';
+const FOLDER = 'test-results/recording';
+
+test.use({ launchOptions: { slowMo: 250 } });
+
+// O critério principal em dois navegadores, cada um com o seu vídeo. O dono junta os dois lado a lado (docs/owner-runbook.md).
+test('do contrato ao recibo, gravado', async ({ signIn }) => {
+    test.setTimeout(240_000);
+    const landlordSize = { width: 1280, height: 800 };
+    const { viewport: tenantSize } = devices['iPhone 14'];
+    const landlord = await signIn('locador@example.com', { viewport: landlordSize, recordVideo: { dir: FOLDER, size: landlordSize } });
+    const tenant = await signIn('locatario@example.com', { viewport: tenantSize, recordVideo: { dir: FOLDER, size: tenantSize } });
+    const startedAt = Date.now();
+
+    await Flow.draft(landlord, PROPERTY, 'locatario@example.com');
+    await Flow.send(landlord);
+    await landlord.waitForTimeout(2_000);
+    await Flow.sign(landlord);
+    await Flow.openToSign(tenant, PROPERTY);
+    await tenant.waitForTimeout(2_000);
+    await Flow.sign(tenant);
+    await expect(tenant.getByTestId('lease-status')).toContainText('Ativo');
+    await tenant.waitForTimeout(2_000);
+
+    await landlord.goto('/locador');
+    const charge = landlord.getByTestId('charge').filter({ hasText: PROPERTY });
+    await charge.scrollIntoViewIfNeeded();
+    await tenant.goto('/locatario');
+    await expect(tenant.getByLabel('Pix copia e cola')).toBeVisible();
+    await tenant.waitForTimeout(2_000);
+    await Flow.pay(tenant);
+    await expect(charge.getByTestId('charge-status')).toHaveText('Paga');
+    await landlord.waitForTimeout(3_000);
+    await tenant.goto('/locatario/recibos');
+    await expect(tenant.getByRole('link', { name: /^Recibo \d+, janeiro de 2027$/ })).toBeVisible();
+    await tenant.waitForTimeout(3_000);
+    expect(Date.now() - startedAt).toBeGreaterThan(20_000);
+
+    for (const [name, page] of Object.entries({ landlord, tenant })) {
+        const video = page.video();
+        await page.context().close();
+        await video?.saveAs(`${FOLDER}/${name}.webm`);
+    }
+});

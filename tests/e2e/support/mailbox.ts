@@ -13,4 +13,10 @@ export class Mailbox {
 
         return path;
     }
+
+    static subjectsTo(email: string): string[] {
+        const messages = readFileSync(Mailbox.FILE, 'utf8').split(/^To: /m).filter((message) => message.startsWith(email));
+
+        return messages.map((message) => message.match(/^Subject: (.*)$/m)?.[1] ?? '');
+    }
 }

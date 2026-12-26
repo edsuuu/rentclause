@@ -1,0 +1,7 @@
+[
+    { "name": "nova-senha", "path": "/nova-senha/qualquer?email=moradora@example.com" },
+    { "name": "erro-404", "path": "/nao-existe", "status": 404 },
+    { "name": "confirmar-senha", "account": "muitos@example.com", "path": "/user/confirm-password" },
+    { "name": "imovel-editar", "account": "muitos@example.com", "path": "/locador/imoveis/7/editar" },
+    { "name": "rascunho-editar", "account": "muitos@example.com", "path": "/locador/contratos/10/editar" }
+]

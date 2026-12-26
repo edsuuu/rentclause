@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
+import { Flow } from './support/flow';
 import { Mailbox } from './support/mailbox';
 import { ScreenMatrix } from './support/matrix';
 import { Screens } from './support/screens';
-import { expect, PASSWORD, test } from './support/test';
+import { expect, test } from './support/test';
 
 for (const screen of Screens.group('lease')) {
     test(`contrato, tela ${screen.name}`, async ({ openScreen }) => {
@@ -49,19 +50,18 @@ test('fiador casado: convite, aviso do cônjuge, recusa com motivo e contrato at
     await guarantor.getByRole('button', { name: 'Recusar assinatura' }).click();
     await expect(guarantor.getByRole('heading', { name: property })).toBeVisible();
 
-    await openLease(landlord, property);
+    await Flow.openLease(landlord, property);
     await landlord.getByRole('link', { name: /versão 1/ }).click();
     await expect(landlord.getByTestId('closing')).toContainText('O endereço está errado');
-    await openLease(landlord, property);
+    await Flow.openLease(landlord, property);
     await landlord.getByRole('button', { name: 'Enviar para assinatura' }).click();
-    await sign(landlord);
+    await Flow.sign(landlord);
 
     const tenant = await signIn('morador@example.com');
-    await tenant.goto('/locatario');
-    await tenant.getByRole('link', { name: `Ler e assinar: ${property}` }).click();
-    await sign(tenant);
+    await Flow.openToSign(tenant, property);
+    await Flow.sign(tenant);
     await openPaper(guarantor, '/fiador/contratos', property);
-    await sign(guarantor);
+    await Flow.sign(guarantor);
     await expect(guarantor.getByTestId('lease-status')).toContainText('Ativo');
     await expect(guarantor.getByTestId('signature')).toHaveCount(3);
 });
@@ -81,7 +81,7 @@ test('do aviso de saída ao acerto contestado, com a multa na tela antes de conf
 
     const landlord = await signIn('dona@example.com');
     landlord.on('dialog', (dialog) => dialog.accept());
-    await openLease(landlord, property);
+    await Flow.openLease(landlord, property);
     await expect(landlord.getByTestId('exit-request')).toContainText('15/03/2027');
     await landlord.getByRole('link', { name: 'Registrar entrega das chaves' }).click();
     await expect(landlord.getByLabel('Dia do aviso por escrito')).toHaveValue('2027-01-10');
@@ -109,21 +109,8 @@ test('do aviso de saída ao acerto contestado, com a multa na tela antes de conf
     await expect(landlord.getByText('O locatário contestou: A fechadura já estava assim')).toBeVisible();
 });
 
-async function openLease(page: Page, property: string): Promise<void> {
-    await page.goto('/locador/contratos');
-    await page.getByRole('link', { name: property }).first().click();
-    await expect(page.getByTestId('lease-status')).toBeVisible();
-}
-
 async function openPaper(page: Page, path: string, property: string): Promise<void> {
     await page.goto(path);
     await page.getByRole('listitem').filter({ hasText: property }).getByRole('link', { name: 'Ler e assinar' }).click();
     await expect(page.getByTestId('content-hash')).toBeVisible();
-}
-
-async function sign(page: Page): Promise<void> {
-    await page.getByLabel('Repita a sua senha').fill(PASSWORD);
-    await page.getByLabel('Li o contrato e aceito assinar eletronicamente.').check();
-    await page.getByRole('button', { name: 'Assinar contrato' }).click();
-    await expect(page.getByRole('button', { name: 'Assinar contrato' })).toHaveCount(0);
 }

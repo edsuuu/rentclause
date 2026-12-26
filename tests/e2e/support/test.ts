@@ -28,9 +28,10 @@ export const test = base.extend<Fixtures>({
         await Promise.all(contexts.map(({ context }) => context.close()));
         expect(contexts.flatMap(({ watcher }) => watcher.violations()), 'nenhuma violação de CSP nem erro no console').toEqual([]);
     },
-    signIn: async ({ visit }, use) => {
+    signIn: async ({ visit, baseURL }, use) => {
         await use(async (email, options, expectedStatus) => {
-            const session = sessions.get(email);
+            const key = `${baseURL} ${email}`;
+            const session = sessions.get(key);
             const page = await visit({ ...options, storageState: session }, expectedStatus);
             await page.goto(session === undefined ? '/entrar' : '/');
             if (session === undefined) {
@@ -39,7 +40,7 @@ export const test = base.extend<Fixtures>({
                 await page.getByRole('button', { name: 'Entrar' }).click();
             }
             await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible();
-            sessions.set(email, await page.context().storageState());
+            sessions.set(key, await page.context().storageState());
 
             return page;
         });
