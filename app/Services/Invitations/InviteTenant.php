@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Invitations;
 
+use App\Domain\InvitationStatus;
 use App\Domain\LeaseRuleViolation;
 use App\Domain\SignatoryRole;
 use App\Exceptions\InvitationException;
@@ -64,7 +65,8 @@ final class InviteTenant
     }
 
     /**
-     * Mudar o e-mail troca o link: o antigo foi para a caixa de outra pessoa.
+     * O link só continua o mesmo se está valendo na caixa da mesma pessoa. Vencido, sem e-mail entregue ou para outro
+     * endereço, sai um novo.
      *
      * @param  array{starts_on: string, ends_on: string, due_day: int, billing_mode: string, guarantee_type: string, rent_cents: int, condo_fee_cents: int, property_tax_cents: int, discount_cents: int}  $terms
      *
@@ -76,8 +78,8 @@ final class InviteTenant
     public function update(Invitation $invitation, Property $property, string $email, array $terms): Invitation
     {
         $this->assertCanInvite($property, $email, $terms);
-        $isSameEmail = $invitation->email === $email;
-        if (! $isSameEmail) {
+        $needsNewLink = $invitation->email !== $email || $invitation->status() !== InvitationStatus::Pending;
+        if ($needsNewLink) {
             $this->assertCanSend($invitation->landlord_id);
         }
 
@@ -87,7 +89,7 @@ final class InviteTenant
             'terms' => json_encode($terms, JSON_THROW_ON_ERROR),
         ]);
 
-        return $isSameEmail ? $invitation->refresh() : $this->resend($invitation->refresh());
+        return $needsNewLink ? $this->resend($invitation->refresh()) : $invitation->refresh();
     }
 
     /**

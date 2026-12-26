@@ -250,3 +250,22 @@ test('convites demais numa hora param', function (): void {
     $index->call('resend', $invitation->id)->assertHasErrors('invitation');
     expect($invitation->refresh()->token_hash)->toBe($hash);
 });
+
+test('convidar de novo manda outro link quando o anterior venceu ou não saiu, e só nesses casos', function (string $moment, bool $wasSent, bool $sendsAgain): void {
+    $landlord = Rental::user();
+    $invitation = Rental::invitation($landlord, 'convidada@example.com');
+    $invitation->update(['sent_at' => $wasSent ? $invitation->sent_at : null]);
+    $oldHash = $invitation->token_hash;
+    BusinessClock::fix($moment);
+
+    app(InviteTenant::class)->invite($invitation->property()->sole(), 'convidada@example.com', Rental::terms(['rent_cents' => 200_000]));
+    expect($invitation->refresh()->status())->toBe(InvitationStatus::Pending)
+        ->and($invitation->terms['rent_cents'])->toBe(200_000)
+        ->and($invitation->token_hash !== $oldHash)->toBe($sendsAgain)
+        ->and(Invitation::query()->count())->toBe(1);
+    Notification::assertSentOnDemandTimes(TenantInvitation::class, $sendsAgain ? 2 : 1);
+})->with([
+    'vencido' => ['2027-01-17 09:00', true, true],
+    'e-mail não saiu' => ['2027-01-10 09:05', false, true],
+    'ainda vale' => ['2027-01-17 08:59', true, false],
+]);
