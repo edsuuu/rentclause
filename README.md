@@ -2,15 +2,15 @@
 
 Aluguel do contrato ao recibo, para quem aluga direto: o locador cria o contrato, as duas partes assinam, a cobrança do mês nasce sozinha e o recibo sai quando o pagamento entra.
 
-Em construção. Hoje funciona o caminho principal, com pagamento simulado. Nada é cobrado de verdade.
+Em construção. Hoje funciona o caminho principal, com imóveis e fotos, convite do locatário por e-mail e pagamento simulado. Nada é cobrado de verdade.
 
 ## Rodar
 
-Precisa de PHP 8.4 com SQLite, Composer e Node 24.
+Precisa de PHP 8.4 com SQLite, GD e EXIF, Composer e Node 24.
 
 ```sh
 composer setup
-php artisan serve --port=4760
+composer serve
 ```
 
 Entre em `http://127.0.0.1:4760` com `locador@example.com` ou `locatario@example.com`. A senha dos dois está em `database/seeders/UserSeeder.php`. Os e-mails não saem: ficam em `storage/logs/mail.log`.
@@ -22,10 +22,11 @@ A cobrança de cada mês sai do agendador do Laravel (`php artisan schedule:work
 ```sh
 composer check          # estilo, tipos e testes
 composer race           # processos simultâneos contra as chaves únicas
-npm run e2e -- thread   # o caminho principal em Chromium, Firefox e WebKit
+npm run e2e             # caminho principal e todas as telas em Chromium, Firefox e WebKit
+npm run shots -- landlord tenant   # fotos das telas em test-results/shots
 ```
 
-Os navegadores do último vêm de `npx playwright install`.
+Os navegadores vêm de `npx playwright install`. Os dois últimos rodam no GitHub Actions a cada envio de `work/web`, que guarda as fotos por três dias.
 
 ## O que a assinatura é, e o que não é
 
