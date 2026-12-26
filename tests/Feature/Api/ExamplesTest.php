@@ -8,8 +8,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\Support\Rental;
 
 /*
- * docs/api/examples/*.json é o contrato com o aplicativo: aqui ele é conferido com a resposta de verdade,
- * e os testes do aplicativo leem os mesmos arquivos. Mudou a API de propósito? Rode
+ * docs/api/examples/*.json é conferido aqui com a resposta de verdade. Mudou a API de propósito? Rode
  * UPDATE_API_EXAMPLES=1 vendor/bin/pest tests/Feature/Api/ExamplesTest.php e confira o que mudou.
  */
 

@@ -4,22 +4,21 @@ O pedido do dono (`../programa/pedidos/rentclause.md`) vale mais que este docume
 
 ## Visão geral
 
-Dois programas no mesmo repositório, com uma fronteira só entre eles: a API.
+Um programa só, web. O corte dos aplicativos de celular, de 25/12/2026, está em `docs/decisoes.md`.
 
 ```
-navegador do locador ─┐                         ┌─ provedor de pagamento (simulado ou Asaas)
-navegador do locatário┼─ Livewire ─┐            │        ▲ cria cobrança      │ aviso assinado
-                      │            ▼            │        │                    ▼
-aplicativo (mobile/) ─┴─ /api/v1 ─► app/Services ─► app/Gateways      WebhookController
-                                       │   ▲                                  │
-                                       ▼   └──────── PaymentSync ◄────────────┘
-                                  app/Domain (PHP puro)        (relê o pagamento no provedor)
-                                       │
-                                  banco + disco privado
+navegador do locador ─┐                      ┌─ provedor de pagamento (simulado ou Asaas)
+navegador do locatário┴─ Livewire ─┐         │        ▲ cria cobrança      │ aviso assinado
+                                   ▼         │        │                    ▼
+        /api/v1 (congelada) ─► app/Services ─► app/Gateways      WebhookController
+                                  │   ▲                                  │
+                                  ▼   └──────── PaymentSync ◄────────────┘
+                             app/Domain (PHP puro)        (relê o pagamento no provedor)
+                                  │
+                             banco + disco privado
 ```
 
-- **Servidor** (raiz do repositório): Laravel com Livewire. Entrega as duas áreas da web, a API `/api/v1`, o recebimento de avisos de pagamento e os comandos agendados. Todas as regras moram aqui.
-- **Aplicativo** (`mobile/`): outro projeto Laravel, com NativePHP Mobile. O PHP roda dentro do aparelho e desenha telas em SwiftUI e Compose. É um cliente fino: não calcula dinheiro, não decide permissão e não guarda regra de contrato. Só fala com `/api/v1`.
+Laravel com Livewire entrega as duas áreas, recebe os avisos de pagamento e roda os comandos agendados. Todas as regras moram aqui. A API `/api/v1` da primeira entrega continua com as rotas que tem e não cresce.
 
 ## Módulos do servidor
 
@@ -28,12 +27,12 @@ aplicativo (mobile/) ─┴─ /api/v1 ─► app/Services ─► app/Gateways  
 | `app/Domain` | PHP puro, sem Laravel, sem banco, sem relógio: `Money`, `Competence`, `BusinessDays`, `DueDate`, `LateFees`, `Proration`, `PaymentAllocation`, `LeaseRules`, `ExitFine`, `Adjustment`, `Settlement`, `ContentHash`, `BrCode` | nada |
 | `app/Support/BusinessClock.php` | "Hoje" e "agora" em `America/Sao_Paulo`. Único lugar que lê o relógio para regra de contrato e de dinheiro. Em ambiente local e de teste aceita data fixada | Laravel |
 | `app/Services` | Um caso de uso por classe (`Leases/SignVersion`, `Billing/PaymentSync`...). **Único lugar que altera contrato, cobrança, pagamento e recibo.** Abre a transação, chama o domínio, grava | Domain, modelos, Gateways |
-| `app/Gateways` | Fronteiras externas com duas implementações reais cada: `PaymentGateway` (`FakeGateway`, `Asaas/AsaasGateway`) e `Push/PushSender` (`LogPushSender`, `FcmPushSender`) | HTTP |
+| `app/Gateways` | Fronteira externa com duas implementações reais: `PaymentGateway` (`FakeGateway`, `Asaas/AsaasGateway`) | HTTP |
 | `app/Livewire`, `app/Http/Api/V1`, `app/Http/Controllers` | Bordas. Validam a entrada, chamam um serviço, devolvem tela ou JSON. Um teste de arquitetura reprova borda que grave contrato, cobrança ou pagamento | Services, Policies |
 | `app/Policies` | Quem pode ver e fazer o quê. A mesma política serve a web e a API | modelos |
 | `app/Console` | Geração mensal, régua de avisos, conciliação, prazos de contrato, `contracts:verify` | Services |
 
-Sem repositório, DTO por tabela ou barramento de eventos: os modelos Eloquent são usados direto pelos serviços. Interface só nas duas fronteiras acima.
+Sem repositório, DTO por tabela ou barramento de eventos: os modelos Eloquent são usados direto pelos serviços. Interface só na fronteira acima.
 
 ## Dados
 
@@ -56,11 +55,11 @@ Dinheiro é sempre `integer` em coluna `_cents`. As restrições abaixo são a g
 | `receipts`, `receipt_counters` | Recibo numerado por locador | `payment_id` única; `(landlord_id, number)` única |
 | `notices` | Caixa de saída dos e-mails | `dedupe_key` única, em texto (`payment:{id}:received`, `charge:{id}:due-5`, `lease:{id}:adjustment:{ano}`), `sent_at` |
 | `payment_accounts` | Chave do provedor de cada locador, cifrada | uma por locador |
-| `inspections`, `inspection_rooms`, `inspection_photos` | Vistoria de entrada e de saída | `client_uuid` única por foto |
+| `inspections`, `inspection_rooms`, `inspection_photos` | Vistoria de entrada e de saída | |
 | `maintenance_requests`, `maintenance_messages` | Chamado e conversa | |
 | `exit_requests`, `settlements` | Pedido de saída do locatário; acerto final com a resposta do locatário (sem resposta, aceito, contestado) | um acerto por contrato |
 | `documents`, `document_accesses` | Arquivo no disco privado e quem abriu | |
-| `devices` + tokens do Sanctum | Aparelho, token e registro de notificação | token com hash, revogável |
+| `personal_access_tokens` (Sanctum) | Token da API congelada, um por aparelho | token com hash, revogável |
 | `consents`, `audit_log` | Consentimento com a versão do texto; ações sensíveis | |
 
 Nenhuma tabela guarda saldo de ninguém.
@@ -77,55 +76,22 @@ Nenhuma tabela guarda saldo de ninguém.
 
 **Tela do locador.** O painel usa `wire:poll` de 5 s e redesenha a linha do tempo quando a baixa aparece.
 
-**Aplicativo.** Entra com e-mail e senha em `POST /api/v1/auth/token`, recebe um token do aparelho, cifra com `Crypt` e guarda no SQLite do aparelho. Cada tela chama o `RentclauseClient`; a resposta vai para o `ResponseCache` com a data. Foto de vistoria vira um job na fila `database` do aparelho, com um `client_uuid` gerado no momento da foto.
-
 ## API `/api/v1`
 
+Congelada como a primeira entrega deixou: 14 rotas com teste e matriz de acesso, sem cliente oficial. `docs/api.md` descreve, e os testes conferem `docs/api/examples/*.json` com a resposta de verdade.
+
 - JSON. Dinheiro em inteiros `_cents`, datas `YYYY-MM-DD`, instantes em UTC ISO-8601, erros no formato de validação do Laravel.
-- Mudança compatível entra na v1; mudança que quebra cria a v2. `docs/api.md` descreve, e `docs/api/examples/*.json` são conferidos pelos testes do servidor e usados como resposta nos testes do aplicativo.
-- Token do Sanctum por aparelho, com nome e plataforma, validade de 90 dias, hash no banco. `GET /devices` lista, `DELETE /devices/{id}` revoga, na web e no aplicativo. Revogado responde 401.
+- Token do Sanctum por aparelho, com validade de 90 dias e hash no banco. Revogado responde 401.
 - Limite: 5 tentativas de entrada por minuto por e-mail e IP; 60 chamadas por minuto por token.
-- Recursos: `auth/token`, `me`, `devices`, `tenant/next-charge`, `charges`, `charges/{id}/payment`, `receipts` e `receipts/{id}/pdf`, `leases`, `leases/{id}/pdf`, `leases/{id}/versions/{n}/signatures`, `leases/{id}/versions/{n}/decline`, `leases/{id}/termination`, `landlord/month`, `properties`, `maintenance-requests` e mensagens, `inspections` com `PUT .../photos/{client_uuid}`, `leases/{id}/exit-requests`, `devices/current/push-token`.
-- Envio de foto é `PUT` com o `client_uuid` na rota: repetir o envio devolve a mesma foto.
-- `POST charges/{id}/payment` repetido devolve a mesma emissão ativa. Enquanto ela está sendo criada, responde 202 e o cliente consulta de novo.
+- `POST charges/{id}/payment` repetido devolve a mesma emissão ativa. Enquanto ela está sendo criada, responde 202.
 
 ## Decisões
 
-Cada uma com as opções, a escolha e o motivo. As caras de desfazer vêm primeiro.
-
-### 1. Aplicativo: NativePHP Mobile 4, não Flutter
-
-Critérios do dono, nesta ordem: resultado nativo nos dois, um código só, testes automáticos, menos linguagens.
-
-| | NativePHP Mobile 4.10.2 + `mobile-ui` 0.12.2 | Flutter 3.50.4 (Dart 3.14) |
-|---|---|---|
-| Resultado nativo | Telas são SwiftUI e Compose de verdade: barra, abas, folha, lista, letra grande e leitor de tela são os do sistema | Desenha os próprios componentes, parecidos com os do sistema; acessibilidade e área segura boas, mas não são os controles do sistema |
-| Um código só | Sim | Sim |
-| Testes automáticos | `Native::test` roda neste Mac, em PHP, sem SDK (dois protótipos em `docs/prototype/`, 1,5 s e 0,09 s). Aparelho só no CI | `flutter test` é excelente, mas exige o SDK do Flutter, que não pode ser instalado neste Mac. Nada rodaria antes do CI |
-| Linguagens | PHP, a mesma do servidor. Swift e Kotlin só no plugin de biometria | Dart em todo o aplicativo |
-| Maturidade | Versão 4 tem meses; `mobile-ui` está em 0.x | Anos de produção |
-| Recursos de celular | Câmera, compartilhar, rede, arquivo, diálogo: MIT no Packagist. Cofre, biometria e notificação oficiais são pagos (decisão 2) | Todos gratuitos e mantidos pelo Flutter |
-
-**Escolha:** NativePHP. Ganha nos critérios 1, 3 e 4, empata no 2. Perde em maturidade e nos três plugins pagos.
-
-**Saída se der errado:** o aplicativo é fino e a API é o contrato. Trocar por Flutter refaz só `mobile/`; servidor, API e exemplos ficam. O sinal para trocar: o CI não conseguir compilar e rodar o caminho principal nos dois sistemas depois de uma tarefa inteira de correção.
-
-React Native e Kotlin Multiplatform foram descartados sem protótipo: trazem outra linguagem e exigem SDK para testar, como o Flutter, sem a vantagem dele em maturidade de componentes.
-
-### 2. Cofre, biometria e notificação sem plugin pago
-
-Conferido em 24/12/2026: `nativephp/mobile-secure-storage`, `nativephp/mobile-biometrics` e `nativephp/mobile-firebase` não estão no Packagist. Ficam em `plugins.nativephp.com`, licença `proprietary`, com chave de compra. Repositório público em MIT não pode depender deles, e criar conta ou comprar é do dono.
-
-- **Token.** O núcleo (MIT) gera uma `APP_KEY` por aparelho e a guarda no Keychain (iOS) e no Keystore (Android); `Crypt` usa essa chave. O token do aparelho fica cifrado com ela no SQLite do aplicativo. É o que a documentação do NativePHP indica para token de API. Dito com precisão: o que está no cofre do sistema é a chave; o token está cifrado por ela. Quem copia os arquivos do aplicativo não lê o token. Valor que a chave não decifra (aparelho novo, restauração) manda entrar de novo.
-- **Biometria.** Plugin próprio em `mobile/plugins/biometrics`, com um arquivo Swift (`LocalAuthentication`) e um Kotlin (`BiometricPrompt`), que implementa `Biometric.Prompt` e dispara o evento `Completed` do núcleo. A tela usa a fachada `Biometrics` do núcleo, então trocar pelo plugin oficial é mudar o `composer.json`. Sem biometria cadastrada, vale a senha do aparelho; sem nenhuma, a senha da conta. Alternativas descartadas: plugins de terceiros no Packagist com 5 a 170 instalações, para guardar a porta de entrada do aplicativo.
-- **Notificação.** A fachada `PushNotifications` do núcleo, atrás de verificação de capacidade: sem plugin, o aplicativo funciona e não pede permissão. O lado nativo vem de `fatlum/nativephp-push` 0.1.4 (MIT), adotado só depois de a T7 ler o Swift e o Kotlin dele e registrar. Se reprovar, a v1 sai sem o lado nativo e o guia do dono aponta o plugin oficial. Em qualquer caso, credenciais do Firebase são do dono e a notificação em aparelho fica como não provada.
-- **Exceção à regra de uma linguagem:** Swift e Kotlin só em `mobile/plugins/biometrics/resources/`. TypeScript só no Playwright.
-
-`native:plugin:validate` não acusou classe Kotlin com nome diferente do manifesto (protótipo). Um teste em `mobile/tests` compara o manifesto com os dois arquivos nativos.
+Cada uma com as opções, a escolha e o motivo. As caras de desfazer vêm primeiro. Faltam os números 1, 2, 11 e 12, que eram dos aplicativos de celular; os outros não mudaram, porque são citados pelo número.
 
 ### 3. Não duplicar: restrição única e `UPDATE` condicional
 
-Opções: trava de linha (`lockForUpdate`), trava de aplicação, restrição no banco. O SQLite não tem trava de linha, então o teste local passaria sem provar nada. Escolha: chave única para inserções (cobrança, emissão, baixa, evento, recibo, foto) e `UPDATE ... WHERE` com contagem de linhas afetadas para contadores e limites (número do recibo, total estornado). Vale igual em SQLite, PostgreSQL e MySQL. Cada garantia tem teste com processos de verdade e contraprova: sem a restrição, o teste falha.
+Opções: trava de linha (`lockForUpdate`), trava de aplicação, restrição no banco. O SQLite não tem trava de linha, então o teste local passaria sem provar nada. Escolha: chave única para inserções (cobrança, emissão, baixa, evento, recibo) e `UPDATE ... WHERE` com contagem de linhas afetadas para contadores e limites (número do recibo, total estornado). Vale igual em SQLite, PostgreSQL e MySQL. Cada garantia tem teste com processos de verdade e contraprova: sem a restrição, o teste falha.
 
 ### 4. O aviso de pagamento nunca é a fonte
 
@@ -159,17 +125,9 @@ Opções: disparar e-mail dentro da baixa, fila com trabalhador, ou tabela `noti
 
 Não há coluna de papel. Locador é quem tem imóvel; locatário e fiador são partes de um contrato; administrador tem linha em `property_managers`. Toda consulta parte da pessoa autenticada, e a política devolve 404, não 403, para não confirmar que o documento existe. A matriz de acesso lista cada rota contra cada tipo de pessoa; rota fora da matriz reprova o teste.
 
-### 11. Sem internet no aplicativo: cache de respostas e fila do Laravel
-
-Opções: banco local sincronizado ou cache de leitura com fila de envio. Sincronizar contrato e dinheiro nos dois sentidos traria conflito de regra para o aparelho. Escolha: leitura mostra a última resposta guardada, com a data; a única escrita sem internet é a foto de vistoria, como job na fila `database` que o NativePHP já roda no aparelho. O job reenvia até dar certo; o servidor deduplica pelo `client_uuid`; a foto local só é apagada depois da confirmação.
-
-### 12. Compilação do aplicativo no GitHub Actions
-
-Opções: Bifrost (serviço pago do NativePHP), máquina do dono, GitHub Actions. O pedido define o CI: Android em Linux, iOS em macOS. Os fluxos rodam por `workflow_dispatch` e em mudança de `mobile/**`, com cancelamento do anterior, porque macOS em repositório privado gasta mais minutos. Nada disso roda antes de o dono publicar. Por isso os dois fluxos nascem no começo da T6, com um aplicativo mínimo: se não compilar, descobre-se antes das telas, e não depois delas.
-
 ### 13. Bancos
 
-SQLite no desenvolvimento, com WAL, `busy_timeout` e transação `IMMEDIATE`. PostgreSQL 18 e MySQL 8.4 no CI. Neste Mac não há servidor de banco: a corrida em PostgreSQL usa o binário do pacote `@embedded-postgres/darwin-arm64` 18.7.0-beta.19, travado em `tools/pg/`, iniciado por script PHP.
+SQLite no desenvolvimento, com WAL, `busy_timeout` e transação `IMMEDIATE`. PostgreSQL 18 e MySQL 8.4 no CI. A corrida nos dois últimos roda só lá, contra os serviços do CI.
 
 ### 14. Vencimento no mês seguinte; no próprio mês, só sem garantia
 
@@ -219,15 +177,14 @@ O acerto é outro registro, com a resposta do locatário: sem resposta, aceito o
 | Aviso de pagamento forjado ou repetido | Assinatura ou token conferido, releitura no provedor, chave única do evento |
 | Locador assina no lugar do locatário ou do fiador | Convite só por e-mail, link nunca mostrado a quem convidou, assinatura só com e-mail confirmado, data da confirmação na trilha. Não confere documento, e a tela diz isso |
 | Cobrança antecipada ou retomada no meio do prazo | `LeaseRules` recusa, citando o artigo |
-| Valor adulterado no navegador ou no aplicativo | O servidor ignora valor recebido e recalcula |
+| Valor adulterado no navegador | O servidor ignora valor recebido e recalcula |
 | Arquivo malicioso | Só JPEG, PNG e WebP, com limite de tamanho; a imagem é regravada (some o que não é imagem); SVG recusado; nome gerado; disco privado, sem URL pública |
 | Documento alheio | Download só por rota com política; cada acesso em `document_accesses` |
 | Força bruta | Limite na entrada e na API |
 | XSS | Blade com escape; CSP sem `unsafe-inline` nem `unsafe-eval` em `script-src`, com o Livewire em modo `csp_safe` |
-| Token do aparelho roubado | Hash no servidor, validade, lista e revogação; cifrado no aparelho com chave do cofre; biometria para reabrir |
+| Token da API roubado | Hash no servidor, validade e revogação |
 | Chave do provedor | Uma por locador, cifrada; nunca em log |
 | Dado pessoal em log | CPF, e-mail e token mascarados; teste procura valores inteiros no log |
-| Código do aplicativo é legível por quem abre o pacote | Nenhum segredo em `mobile/`; `.env` do aplicativo só traz a URL da API |
 | Viagem no tempo em produção | `BusinessClock` só aceita data fixada em ambiente local e de teste |
 | LGPD | Consentimento com versão do texto, exportação dos próprios dados, apagar conta anonimiza a pessoa e mantém contrato e recibo pelo prazo configurado |
 
@@ -247,10 +204,6 @@ O acerto é outro registro, com a resposta do locatário: sem resposta, aceito o
 | Geração mensal roda duas vezes ou não roda um dia | Não duplica; no dia seguinte gera o que faltou |
 | PDF falha na ativação | A transação desfaz; o contrato continua aguardando e a ativação pode ser repetida |
 | Servidor em UTC perto da meia-noite | Vencimento e atraso usam o dia de Brasília |
-| Aplicativo sem internet | Mostra o que já carregou, com a data; ação que precisa de rede diz isso |
-| Rede cai no meio do envio da foto | O job repete; o servidor aceita o mesmo `client_uuid` uma vez |
-| Token vencido ou revogado | 401; o aplicativo apaga o token e volta à entrada |
-| Biometria negada ou indisponível | Não abre; oferece a senha do aparelho ou a da conta |
 
 ## Direção visual
 
@@ -282,12 +235,9 @@ Ponto de partida. A T2 mede o contraste com o axe e ajusta; os nomes não mudam 
 | `--color-brass-ink` | `#7A5F1E` | `#D4B25A` | texto em latão |
 | `--color-seal` | `#9B2C1F` | `#F0907F` | atraso e erro |
 
-Medidas: raio 2 px no papel e 999 px na etiqueta; espaçamento em passos de 4 px; linha de tabela com 40 px no locador e alvo de toque de 48 px no locatário; largura de leitura de 68 caracteres no contrato; sombra só na folha do contrato.
-
-No aplicativo, os mesmos nomes entram no tema do `mobile-ui` (primária, superfície, sobre a superfície), claro e escuro. Barra, abas, folhas e gesto de voltar são os de cada sistema; a identidade vem da cor, da etiqueta do mês e do carimbo.
+Medidas: raio 2 px no papel e 999 px na etiqueta; espaçamento em passos de 4 px; linha de tabela com 44 px no locador, alvo de toque de 44 px em toda tela e de 48 px no locatário; largura de leitura de 68 caracteres no contrato; sombra só na folha do contrato.
 
 ## O que já foi provado e o que não foi
 
-- Provado neste Mac: tela nativa testada em PHP sem SDK (`docs/prototype/native-screen-test/`); plugin local criado sem licença, biometria pela fachada do núcleo e token cifrado com `Crypt` (`docs/prototype/native-biometrics-and-vault/`).
-- Conferido na fonte em 24/12/2026: versões no Packagist e no npm; artigos 4º, 6º, 9º, 17, 20, 22, 23, 37, 38, 42, 43, 46, 47 e 66 da Lei 8.245/1991 e artigos 1.647 e 1.649 do Código Civil no site do Planalto; "Retries e idempotência", listar e excluir cobrança na documentação do Asaas; documentação da versão 4 do NativePHP (arquitetura, segurança, autenticação, plugins, fila, links, banco, publicação).
-- Não provado: compilar e rodar o aplicativo em Android e iOS; o Swift e o Kotlin da biometria; notificação em aparelho; o Asaas com conta de verdade. Dependem do CI no GitHub e do dono.
+- Conferido na fonte em 24/12/2026: versões no Packagist e no npm; artigos 4º, 6º, 9º, 17, 20, 22, 23, 37, 38, 42, 43, 46, 47 e 66 da Lei 8.245/1991 e artigos 1.647 e 1.649 do Código Civil no site do Planalto; "Retries e idempotência", listar e excluir cobrança na documentação do Asaas.
+- Não provado: o Asaas com conta de verdade. Depende do dono.

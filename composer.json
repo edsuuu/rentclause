@@ -2,7 +2,7 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "edsuuu/rentclause",
     "type": "project",
-    "description": "Aluguel de imóvel residencial do contrato ao recibo, com área do locador, área do locatário e aplicativo.",
+    "description": "Aluguel de imóvel residencial do contrato ao recibo, com área do locador e área do locatário.",
     "license": "MIT",
     "require": {
         "php": "^8.4",
@@ -52,10 +52,6 @@
         "race": [
             "Composer\\Config::disableProcessTimeout",
             "pest --configuration=phpunit.race.xml"
-        ],
-        "race:pg": [
-            "Composer\\Config::disableProcessTimeout",
-            "@php tools/pg/race.php"
         ]
     },
     "extra": {

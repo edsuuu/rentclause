@@ -7,8 +7,7 @@
         "dev": "vite build --watch",
         "e2e": "vite build && playwright test",
         "shots": "vite build && MEDIA=shots playwright test shots",
-        "record": "vite build && MEDIA=record playwright test record",
-        "app-icons": "MEDIA=app-icons playwright test app-icons"
+        "record": "vite build && MEDIA=record playwright test record"
     },
     "devDependencies": {
         "@playwright/test": "1.66.1",

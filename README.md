@@ -2,7 +2,7 @@
 
 Aluguel do contrato ao recibo, para quem aluga direto: o locador cria o contrato, as duas partes assinam, a cobrança do mês nasce sozinha e o recibo sai quando o pagamento entra.
 
-Em construção. Hoje funciona o caminho principal na web, com pagamento simulado, e a API que o aplicativo vai usar (`docs/api.md`). Nada é cobrado de verdade.
+Em construção. Hoje funciona o caminho principal, com pagamento simulado. Nada é cobrado de verdade.
 
 ## Rodar
 

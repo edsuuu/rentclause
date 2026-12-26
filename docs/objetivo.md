@@ -1,6 +1,6 @@
 # rentclause: objetivo
 
-Aluguel de imóvel residencial do contrato ao recibo, com uma área para o locador, outra para o locatário e um aplicativo para Android e iOS com a mesma conta.
+Aluguel de imóvel residencial do contrato ao recibo, com uma área para o locador e outra para o locatário, na web, com a mesma conta.
 
 O pedido do dono está em `../programa/pedidos/rentclause.md` e vale mais que este documento.
 
@@ -15,7 +15,7 @@ O pedido do dono está em `../programa/pedidos/rentclause.md` e vale mais que es
 
 ## O que a pessoa consegue
 
-O caminho inteiro, na web e no aplicativo: cadastrar o imóvel, convidar o locatário, montar o contrato, assinar, cobrar todo mês, receber, dar recibo, reajustar, renovar ou encerrar.
+O caminho inteiro: cadastrar o imóvel, convidar o locatário, montar o contrato, assinar, cobrar todo mês, receber, dar recibo, reajustar, renovar ou encerrar.
 
 O sistema não guarda dinheiro de ninguém: a cobrança é criada na conta do locador no provedor de pagamento, e o dinheiro vai do locatário direto para lá.
 
@@ -54,7 +54,7 @@ Cada um se confere com sim ou não. O comando ou a evidência vai para `docs/val
 
 ### Dinheiro
 
-13. Todo valor é inteiro, em centavos, em coluna terminada em `_cents`. Um teste lê o esquema e reprova coluna de dinheiro que não seja inteira. Valor que vem do navegador ou do aplicativo é ignorado: o servidor recalcula.
+13. Todo valor é inteiro, em centavos, em coluna terminada em `_cents`. Um teste lê o esquema e reprova coluna de dinheiro que não seja inteira. Valor que vem do navegador é ignorado: o servidor recalcula.
 14. A cobrança do mês nasce sozinha pelo agendador. Rodar a geração duas vezes, ou em 20 processos ao mesmo tempo, deixa uma cobrança por contrato e competência.
 15. Aluguel, condomínio, IPTU e desconto são itens separados, e o total é a soma deles.
 16. Vencimento. A competência é o mês de uso. Com garantia, vence no dia combinado do mês seguinte: competência de janeiro com dia 5 vence em 5 de fevereiro. Sem garantia, o locador pode escolher o vencimento no próprio mês (critério 12). O contrato guarda essa escolha em campo próprio, e a tela, o aviso e o recibo dizem a que mês a cobrança se refere e quando vence. Contrato que começa no meio do mês gera a primeira cobrança com o valor vigente no início do contrato. Dia 31 vira o último dia do mês; fevereiro com 28 e com 29 dias; "hoje" é o dia em Brasília (pagar às 23h50 de Brasília no dia do vencimento não é atraso, com o relógio do teste em UTC); primeiro e último mês proporcionais aos dias.
@@ -95,24 +95,16 @@ Cada um se confere com sim ou não. O comando ou a evidência vai para `docs/val
 
 ### Telas da web
 
-39. Toda tela passa no Playwright em Chromium, Firefox e WebKit, a 320, 375, 768, 1024, 1440 e 1920 px, nos temas claro e escuro, com e sem `prefers-reduced-motion`: sem rolagem lateral, texto cortado ou sobreposto, alvo de toque menor que 24 px, imagem quebrada, erro no console ou contraste abaixo de AA.
+39. Toda tela passa no Playwright em Chromium, Firefox e WebKit, a 320, 375, 768, 1024, 1440 e 1920 px, nos temas claro e escuro, com e sem `prefers-reduced-motion`: sem rolagem lateral, texto cortado ou sobreposto, alvo de toque menor que 44 px, imagem quebrada, erro no console ou contraste abaixo de AA.
 40. O contrato com a linha do tempo dos meses é a imagem principal do painel do locador, e ela se preenche quando o pagamento entra. A área do locatário abre em quanto pagar e quando. Vazio, carregando, erro, sucesso, texto longo e muitos dados existem em cada tela. Prints em 375, 768 e 1440 px em `docs/evidence/design/`.
 
 ### API
 
-41. A API é versionada em `/api/v1` e descrita em `docs/api.md`, com exemplos em `docs/api/examples/` que os testes do servidor e do aplicativo usam. O token é por aparelho, aparece numa lista e pode ser revogado na web e no aplicativo; revogado, responde 401. Um teste de arquitetura reprova controlador da API ou componente Livewire que altere contrato, cobrança ou pagamento fora de `app/Services`.
-
-### Aplicativo
-
-42. Um aplicativo só, em `mobile/`, com a mesma conta da web. Quem é locatário vê a área dele, quem é locador vê a sua, e quem é os dois troca sem sair. Os testes das telas nativas passam neste Mac (`composer check` em `mobile/`).
-43. Locatário no aplicativo: quanto e quando pagar, Pix copia e cola, boleto, recibos com compartilhamento do PDF, contrato, assinatura, chamado com foto da câmera, vistoria e pedido de saída.
-44. Locador no aplicativo: o que entrou e o que falta no mês, atrasos, contratos, assinatura, chamados, vistoria com fotos feita no imóvel e aviso de pagamento recebido.
-45. Próprio de celular: token do aparelho cifrado com a chave que o sistema guarda no cofre (Keychain no iOS, Keystore no Android), ilegível para quem copia os arquivos do aplicativo; biometria para reabrir, com a senha do aparelho como alternativa; link `rentclause://` que abre a tela certa; tema claro e escuro; letra grande; rótulo para leitor de tela em todo controle (`php artisan native:validate` e um teste que falha com controle sem rótulo).
-46. Sem internet, o aplicativo mostra o que já carregou, com a data. As fotos da vistoria ficam na fila e sobem depois: enviar três vezes a mesma foto deixa uma só no servidor, e queda no meio do envio não perde nenhuma.
-47. Notificação de cobrança e de pagamento recebido: o aparelho se registra e o servidor envia. Provado contra um servidor de teste em `127.0.0.1` e escrito como não provado em aparelho.
-48. Pronto para as lojas: o CI gera APK instalável e AAB (Linux) e compila e roda o projeto iOS no simulador (macOS). Ícone, tela de abertura, textos e capturas das lojas (telefone pequeno, grande e tablet), política de privacidade e guia de publicação. O caminho principal é feito pelo aplicativo contra o servidor real, no emulador Android e no simulador iOS: locatário no aplicativo e locador na web, e ao contrário. Os dois fluxos existem desde o começo da T6, com um aplicativo mínimo, para o dono poder rodá-los antes das telas. **Só passa depois que o CI rodar no GitHub; até lá fica como não provado.**
+41. A API é versionada em `/api/v1` e descrita em `docs/api.md`, com exemplos em `docs/api/examples/` conferidos pelos testes. Está congelada: não cresce e não tem cliente oficial. O token é por aparelho e pode ser revogado; revogado, responde 401. Um teste de arquitetura reprova controlador da API ou componente Livewire que altere contrato, cobrança ou pagamento fora de `app/Services`.
 
 ### Repositório e página
+
+Os números 42 a 48 eram dos aplicativos de celular, cortados pelo dono em 25/12/2026. Os outros não mudaram.
 
 49. README em português e `README.en.md` curto, `LICENSE` (MIT), guia de contribuição, código de conduta, política de segurança, modelos de issue e PR, lista de primeiras tarefas e CI: estilo, análise, testes em SQLite, PostgreSQL 18 e MySQL 8.4, e teste de navegador.
 50. `site/`, HTML e CSS sem build: o contrato com a linha do tempo na primeira dobra, prints e vídeo gravados do produto rodando, com teste no Playwright. Pages com `upload-pages-artifact` e `deploy-pages` em jobs separados.
@@ -130,12 +122,8 @@ Cada um se confere com sim ou não. O comando ou a evidência vai para `docs/val
 - Cartão de crédito, divisão de pagamento, declaração de imposto (DIMOB, carnê-leão).
 - Aviso por WhatsApp ou SMS. Conversa em tempo real: a tela atualiza por consulta periódica.
 - Seguro-fiança contratado pelo sistema: a garantia é só registrada.
-- Envio às lojas, link universal `https` (precisa de domínio) e notificação em aparelho físico: dependem do dono.
 
 ## O que depende de terceiros, dito com franqueza
 
-- **Compilar e rodar o aplicativo.** Este Mac não tem Xcode, Android Studio nem SDK, e o time não faz push. APK, AAB, simulador iOS e emulador Android só rodam no CI do GitHub, depois que o dono publicar ou autorizar o push. Até lá o critério 48 fica como não provado, e pode haver defeito que só aparece no aparelho.
 - **Provedor real.** Sem conta do dono no Asaas, a integração é provada só com respostas gravadas.
-- **Lojas e notificação.** Contas de desenvolvedor, chaves de assinatura, credenciais de notificação e iPhone físico são do dono.
-- **Plugins pagos do NativePHP.** Os plugins oficiais de cofre, biometria e notificação são pagos e proprietários, e não entram. O token usa a cifra do próprio NativePHP, a biometria é um plugin deste projeto (Swift e Kotlin que só o CI compila) e a notificação usa um plugin MIT de terceiro, se passar na revisão. Trocar por um oficial é decisão e compra do dono.
 - **Lei.** As regras vieram do texto no site do Planalto, lido em 24/12/2026: Lei 8.245/1991 e Código Civil, arts. 1.647 e 1.649. O modelo de contrato não substitui advogado.
