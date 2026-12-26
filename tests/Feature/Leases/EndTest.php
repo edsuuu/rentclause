@@ -11,6 +11,9 @@ use App\Domain\PaymentRequestStatus;
 use App\Domain\RepossessionBasis;
 use App\Domain\SettlementStatus;
 use App\Exceptions\LeaseException;
+use App\Exceptions\PaymentException;
+use App\Livewire\Landlord;
+use App\Livewire\Tenant;
 use App\Mail\LeaseNoticeMail;
 use App\Models\Charge;
 use App\Models\Document;
@@ -18,6 +21,8 @@ use App\Models\ExitRequest;
 use App\Models\Lease;
 use App\Models\Notice;
 use App\Models\Settlement;
+use App\Services\Billing\MonthSummary;
+use App\Services\Billing\PaymentSync;
 use App\Services\Billing\RecordManualPayment;
 use App\Services\Billing\RefundPayment;
 use App\Services\Billing\StartPayment;
@@ -32,6 +37,7 @@ use App\Support\BusinessClock;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 use Tests\Support\Rental;
 
 beforeEach(function (): void {
@@ -260,3 +266,79 @@ test('mês posterior às chaves pago em parte, ou já devolvido antes do encerra
     }
     expect($march->refresh()->status)->toBe(ChargeStatus::Canceled);
 })->with(['encerra e devolve' => [false], 'devolve e encerra' => [true]]);
+
+test('mês posterior às chaves pago em parte volta no acerto e não é mais cobrado em lugar nenhum', function (): void {
+    $this->withoutVite();
+    $lease = Rental::withLateFees(['guarantee_type' => 'none']);
+    [$landlord, $tenant] = [$lease->landlord()->sole(), $lease->tenant()->sole()];
+    BusinessClock::fix('2027-03-01 10:00');
+    $this->artisan('charges:generate')->assertSuccessful();
+    [$january, $february, $march] = $lease->charges()->get()->all();
+    foreach ([$january, $february] as $charge) {
+        Rental::pay($charge);
+    }
+    app(RecordManualPayment::class)->record($march, 50_000, BusinessClock::today(), 'Dinheiro', $landlord);
+
+    endLease($lease, EndReason::MutualAgreement, '2027-02-28');
+    $settlement = settle($lease->refresh());
+    app(AnswerSettlement::class)->accept($settlement, (string) $settlement->content_sha256, $tenant);
+    expect(itemsOf($settlement))->toBe(['Pago por mês posterior à entrega das chaves' => -50_000]);
+
+    BusinessClock::fix('2027-04-19 10:00');
+    expect($march->refresh()->status)->toBe(ChargeStatus::Canceled)
+        ->and($march->isOverdue())->toBeFalse()
+        ->and(fn () => app(StartPayment::class)->start($march))->toThrow(PaymentException::class, 'não está em aberto')
+        ->and(fn () => app(RecordManualPayment::class)->record($march, 100, BusinessClock::today(), 'Dinheiro', $landlord))->toThrow(PaymentException::class, 'não está em aberto')
+        ->and(Charge::query()->nextForTenant($tenant)->count())->toBe(0);
+
+    $month = str_replace("\u{a0}", ' ', app(MonthSummary::class)->for($landlord));
+    expect($month)->toMatchArray(['paid' => 'R$ 500,00', 'open' => 'R$ 0,00', 'overdue' => 'R$ 0,00']);
+    foreach (['atraso', 'aberto'] as $filter) {
+        Livewire::actingAs($landlord)->test(Landlord\Billing\Index::class)->set('filter', $filter)->assertSee('Nenhuma cobrança nesta situação.');
+    }
+    Livewire::actingAs($landlord)->test(Landlord\Dashboard::class)
+        ->assertViewHas('charges', fn (array $charges): bool => array_column($charges, 'status') === ['Cancelada', 'Paga', 'Paga']);
+    Livewire::actingAs($tenant)->test(Tenant\Dashboard::class)->assertViewHas('charge', null);
+    Livewire::actingAs($tenant)->test(Tenant\Billing\Index::class)->assertDontSee('Em atraso');
+    Livewire::actingAs($tenant)->test(Tenant\Billing\Show::class, ['charge' => $march])
+        ->call('openPayment')->assertSee('Não pague por um código antigo dela')->assertViewHas('isOpen', false);
+    expect($march->paymentRequests()->count())->toBe(0);
+
+    $this->actingAs($tenant)->getJson('/api/v1/tenant/next-charge')->assertOk()->assertJsonPath('data', null);
+    $this->getJson("/api/v1/charges/{$march->id}")->assertOk()->assertJsonPath('data.status', 'canceled')->assertJsonPath('data.is_overdue', false);
+
+    app(RefundPayment::class)->refund($march->payments()->sole(), 50_000, 'Acerto', $landlord);
+    expect($march->refresh()->holdsMoney())->toBeFalse();
+});
+
+test('Pix de mês posterior pago no banco antes das chaves, com o aviso depois, também volta no acerto', function (): void {
+    $lease = Rental::active(['guarantee_type' => 'none']);
+    BusinessClock::fix('2027-03-01 10:00');
+    $this->artisan('charges:generate')->assertSuccessful();
+    $paymentId = Rental::payAtBank($lease->charges()->where('competence', '2027-03')->sole());
+
+    endLease($lease, EndReason::MutualAgreement, '2027-02-28');
+    app(PaymentSync::class)->syncProviderPayment($paymentId);
+    expect(itemsOf(settle($lease->refresh()))['Pago por mês posterior à entrega das chaves'] ?? 0)->toBe(-185_000);
+});
+
+test('pagamento que quita o mês posterior no meio do encerramento não derruba o encerramento', function (): void {
+    $lease = Rental::active(['guarantee_type' => 'none']);
+    $landlord = $lease->landlord()->sole();
+    BusinessClock::fix('2027-03-20 10:00');
+    $this->artisan('charges:generate')->assertSuccessful();
+    $march = $lease->charges()->where('competence', '2027-03')->sole();
+    $isPaid = false;
+    Charge::retrieved(function (Charge $charge) use ($march, $landlord, &$isPaid): void {
+        if ($isPaid || $charge->id !== $march->id) {
+            return;
+        }
+
+        $isPaid = true;
+        app(RecordManualPayment::class)->record($march, 185_000, BusinessClock::today(), 'Dinheiro', $landlord);
+    });
+
+    endLease($lease, EndReason::MutualAgreement, '2027-02-28');
+    expect($march->refresh()->status)->toBe(ChargeStatus::Paid)
+        ->and(itemsOf(settle($lease->refresh()))['Pago por mês posterior à entrega das chaves'] ?? 0)->toBe(-185_000);
+});

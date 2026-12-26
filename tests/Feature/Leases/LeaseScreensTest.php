@@ -21,6 +21,7 @@ use App\Models\LeaseVersion;
 use App\Models\Signature;
 use App\Services\Leases\ApplyAdjustment;
 use App\Services\Leases\CancelVersion;
+use App\Services\Leases\DeclineVersion;
 use App\Services\Leases\DraftAddendum;
 use App\Services\Leases\DraftLease;
 use App\Services\Leases\EndLease;
@@ -287,6 +288,38 @@ test('cancelar e recusar valem só para a versão que estava na tela', function 
     $screen->call($action)->assertNoRedirect()->assertSee('O contrato mudou');
     expect($version->refresh()->status)->toBe(LeaseVersionStatus::AwaitingSignature);
 })->with([['landlord', 'cancel'], ['tenant', 'decline']]);
+
+test('com o envio cancelado e nenhum outro no lugar, quem estava na página volta à lista com o aviso', function (string $role, string $action, string $password): void {
+    $lease = Rental::guaranteed();
+    app(LockVersion::class)->lock($lease->latestVersion()->sole());
+    $person = $lease->{$role}()->sole();
+    $screen = Livewire::actingAs($person)->test(Show::class, ['lease' => $lease->refresh()])
+        ->set('password', $password)->set('accepted', true)->set('reason', 'Não é o combinado');
+    app(CancelVersion::class)->cancel($lease->latestVersion()->sole(), 'Valor errado', $lease->landlord()->sole());
+
+    $screen->call($action)->assertRedirect(route("{$role}.leases.index"));
+    $this->get(route("{$role}.leases.index"))->assertOk()->assertSee('O locador cancelou este envio.');
+    expect(Signature::query()->count())->toBe(0)
+        ->and($lease->latestVersion()->sole()->status)->toBe(LeaseVersionStatus::Draft);
+})->with([
+    'assinar' => ['tenant', 'sign', Rental::PASSWORD],
+    'assinar sem senha' => ['tenant', 'sign', ''],
+    'recusar' => ['tenant', 'decline', ''],
+    'fiador' => ['guarantor', 'sign', Rental::PASSWORD],
+]);
+
+test('se quem encerrou o envio foi outra parte, o aviso não culpa o locador, e estranho continua no 404', function (): void {
+    $lease = Rental::guaranteed();
+    $version = app(LockVersion::class)->lock($lease->latestVersion()->sole());
+    $screen = Livewire::actingAs($lease->tenant()->sole())->test(Show::class, ['lease' => $lease->refresh()]);
+    app(DeclineVersion::class)->decline($version, 'Não conheço o locatário', $lease->guarantor()->sole());
+
+    $screen->call('sign')->assertRedirect(route('tenant.leases.index'));
+    expect(session('status'))->toBe('Este envio foi recusado por quem ia assinar.');
+
+    $this->actingAs(Rental::user());
+    $screen->call('sign')->assertNotFound();
+});
 
 test('o acerto não sai com uma conta que o locador não viu', function (): void {
     $lease = Rental::active();

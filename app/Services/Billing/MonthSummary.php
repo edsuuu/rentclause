@@ -13,7 +13,8 @@ use App\Support\BusinessClock;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * O que vence no mês corrente e o atraso de qualquer mês, com multa e juros até hoje e o que já entrou em parte.
+ * O que vence no mês corrente e o atraso de qualquer mês, com multa e juros até hoje e o que já entrou em parte. O
+ * dinheiro que entrou conta até ser devolvido, mesmo em cobrança cancelada.
  */
 final class MonthSummary
 {
@@ -32,7 +33,6 @@ final class MonthSummary
             ->managedBy($user)
             ->where(fn (Builder $query) => $query
                 ->where(fn (Builder $month) => $month
-                    ->whereIn('status', [ChargeStatus::Open, ChargeStatus::Paid])
                     ->whereDate('due_on', '>=', $today->startOfMonth()->toDateString())
                     ->whereDate('due_on', '<=', $today->endOfMonth()->toDateString()))
                 ->orWhere(fn (Builder $overdue) => $overdue

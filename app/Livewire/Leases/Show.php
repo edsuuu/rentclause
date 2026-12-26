@@ -94,6 +94,10 @@ final class Show extends Component
      */
     public function sign(SignVersion $signVersion): void
     {
+        if ($this->leaveDraft()) {
+            return;
+        }
+
         $this->validate(
             ['password' => ['required', 'string'], 'accepted' => ['accepted']],
             ['accepted.accepted' => 'Marque que leu e aceita o contrato.'],
@@ -145,6 +149,10 @@ final class Show extends Component
      */
     public function decline(DeclineVersion $declineVersion): void
     {
+        if ($this->leaveDraft()) {
+            return;
+        }
+
         $lease = $this->lease();
 
         try {
@@ -166,6 +174,27 @@ final class Show extends Component
     public function refreshDraft(): void
     {
         $this->reset('contentSha256');
+    }
+
+    /**
+     * Com o envio cancelado ou recusado, o contrato volta a rascunho, que quem ia assinar não lê. Em vez do 404, a
+     * pessoa que estava com a página aberta vai para a lista com o aviso.
+     */
+    private function leaveDraft(): bool
+    {
+        $lease = Lease::query()->findOrFail($this->leaseId);
+        $area = $this->area($lease);
+        if ($lease->status !== LeaseStatus::Draft || $area === 'landlord') {
+            return false;
+        }
+
+        $closedStatus = $lease->versions()->whereNotNull('closed_at')->reorder('number', 'desc')->value('status');
+        session()->flash('status', $closedStatus === LeaseVersionStatus::Declined
+            ? 'Este envio foi recusado por quem ia assinar.'
+            : 'O locador cancelou este envio.');
+        $this->redirectRoute("{$area}.leases.index");
+
+        return true;
     }
 
     private function lease(): Lease

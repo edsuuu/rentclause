@@ -107,10 +107,14 @@ final class SendSettlement
         $openCharges = [];
         $unusedDaysCents = 0;
         $paidAfterKeysCents = 0;
-        foreach ($lease->charges()->with('payments')->where('status', '!=', ChargeStatus::Canceled)->get() as $charge) {
+        foreach ($lease->charges()->with('payments')->get() as $charge) {
             if ($charge->competence > $lastCompetence) {
                 $paidAfterKeysCents += $charge->payments->sum('amount_cents') - $charge->payments->sum('refunded_cents');
 
+                continue;
+            }
+
+            if ($charge->status === ChargeStatus::Canceled) {
                 continue;
             }
 
