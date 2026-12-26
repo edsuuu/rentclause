@@ -37,7 +37,7 @@ final class CancelCharge
                 throw new PaymentException('Esta cobrança não está em aberto.');
             }
 
-            if ($charge->settled_cents > 0 || $charge->payments()->whereColumn('refunded_cents', '<', 'amount_cents')->exists()) {
+            if ($charge->holdsMoney()) {
                 throw new PaymentException('Esta cobrança já recebeu pagamento. Estorne antes de cancelar.');
             }
 

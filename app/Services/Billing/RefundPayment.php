@@ -27,7 +27,7 @@ use Illuminate\Support\Str;
 
 /**
  * Estorno total ou parcial. O valor é reservado antes de chamar o provedor, para a soma nunca passar do
- * que foi pago, e a cobrança só reabre quando o dinheiro voltou.
+ * que foi pago, e a cobrança só reabre quando o dinheiro voltou. A de mês posterior às chaves nunca reabre.
  */
 final class RefundPayment
 {
@@ -198,13 +198,32 @@ final class RefundPayment
             }
 
             $charge = Charge::query()->findOrFail($payment->charge_id);
-            if ($charge->status === ChargeStatus::Paid && $this->amountDue->on($charge)->totalCents() > 0) {
+            if ($charge->isAfterKeys()) {
+                $this->cancelWhenEmpty($charge, $refund);
+            } elseif ($charge->status === ChargeStatus::Paid && $this->amountDue->on($charge)->totalCents() > 0) {
                 $charge->update(['status' => ChargeStatus::Open]);
             }
 
             // A emissão aberta ficou com o valor de antes do estorno.
             $this->cancelPaymentRequest->forCharge($charge->id);
         }, 3);
+    }
+
+    /**
+     * Enquanto sobra dinheiro, a cobrança fica como está e o resto volta no acerto.
+     */
+    private function cancelWhenEmpty(Charge $charge, Refund $refund): void
+    {
+        if ($charge->status === ChargeStatus::Canceled || $charge->holdsMoney()) {
+            return;
+        }
+
+        $charge->update([
+            'status' => ChargeStatus::Canceled,
+            'canceled_at' => BusinessClock::now(),
+            'cancel_reason' => "Chaves entregues em {$charge->lease()->firstOrFail()->keys_returned_on?->format('d/m/Y')} e pagamento devolvido",
+            'canceled_by_id' => $refund->author_id,
+        ]);
     }
 
     private function fail(Payment $payment, Refund $refund): void

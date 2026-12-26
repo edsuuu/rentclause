@@ -18,6 +18,8 @@ use App\Models\ExitRequest;
 use App\Models\Lease;
 use App\Models\Notice;
 use App\Models\Settlement;
+use App\Services\Billing\RecordManualPayment;
+use App\Services\Billing\RefundPayment;
 use App\Services\Billing\StartPayment;
 use App\Services\Documents\DocumentStore;
 use App\Services\Leases\AnswerSettlement;
@@ -214,3 +216,47 @@ test('o locatário responde só à conta que leu, e aceito não muda mais', func
     expect($settlement->refresh()->status)->toBe(SettlementStatus::Accepted)
         ->and(fn () => settle($lease, 90_000, 'Mais uma coisa'))->toThrow(LeaseException::class, 'já aceitou');
 });
+
+test('devolver por inteiro um mês posterior às chaves cancela a cobrança; o mês das chaves reabre', function (): void {
+    $lease = Rental::active(['guarantee_type' => 'none']);
+    BusinessClock::fix('2027-03-20 10:00');
+    $this->artisan('charges:generate')->assertSuccessful();
+    [, $february, $march] = $lease->charges()->get()->all();
+    foreach ([$february, $march] as $charge) {
+        Rental::pay($charge);
+    }
+    endLease($lease, EndReason::MutualAgreement, '2027-02-28');
+    $refund = fn (Charge $charge, int $cents) => app(RefundPayment::class)->refund($charge->payments()->sole(), $cents, 'Mês não usado', $lease->landlord()->sole());
+
+    $refund($march, 100_000);
+    expect($march->refresh()->status)->toBe(ChargeStatus::Paid)
+        ->and(itemsOf(settle($lease->refresh()))['Pago por mês posterior à entrega das chaves'])->toBe(-85_000);
+
+    $refund($march, 85_000);
+    expect($march->refresh()->status)->toBe(ChargeStatus::Canceled)
+        ->and($march->cancel_reason)->toContain('28/02/2027')
+        ->and($march->canceled_at)->not->toBeNull()
+        ->and($march->canceled_by_id)->toBe($lease->landlord_id)
+        ->and(itemsOf(settle($lease->refresh())))->not->toHaveKey('Pago por mês posterior à entrega das chaves');
+
+    $refund($february, 185_000);
+    expect($february->refresh()->status)->toBe(ChargeStatus::Open);
+});
+
+test('mês posterior às chaves pago em parte, ou já devolvido antes do encerramento, também termina cancelado', function (bool $isRefundedFirst): void {
+    $lease = Rental::active();
+    $landlord = $lease->landlord()->sole();
+    BusinessClock::fix('2027-03-20 10:00');
+    $this->artisan('charges:generate')->assertSuccessful();
+    $march = $lease->charges()->where('competence', '2027-03')->sole();
+    $payment = app(RecordManualPayment::class)->record($march, 50_000, BusinessClock::today(), 'Dinheiro', $landlord);
+    $steps = [
+        fn () => endLease($lease, EndReason::MutualAgreement, '2027-02-28'),
+        fn () => app(RefundPayment::class)->refund($payment, 50_000, 'Mês não usado', $landlord),
+    ];
+
+    foreach ($isRefundedFirst ? array_reverse($steps) : $steps as $step) {
+        $step();
+    }
+    expect($march->refresh()->status)->toBe(ChargeStatus::Canceled);
+})->with(['encerra e devolve' => [false], 'devolve e encerra' => [true]]);

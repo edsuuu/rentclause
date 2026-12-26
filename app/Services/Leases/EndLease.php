@@ -113,7 +113,7 @@ final class EndLease
     }
 
     /**
-     * Cobrança que já recebeu dinheiro não pode ser cancelada: a emissão dela sai do ar e o que foi pago volta no
+     * Cobrança que ainda guarda dinheiro não pode ser cancelada: a emissão dela sai do ar e o que foi pago volta no
      * acerto.
      */
     private function cancelLaterCharges(Lease $lease, CarbonImmutable $keysReturnedOn, User $author): void
@@ -121,10 +121,9 @@ final class EndLease
         $charges = $lease->charges()
             ->where('status', ChargeStatus::Open)
             ->where('competence', '>', Competence::fromDate($keysReturnedOn)->toString())
-            ->withCount('payments')
             ->get();
         foreach ($charges as $charge) {
-            if ($charge->payments_count > 0) {
+            if ($charge->holdsMoney()) {
                 $this->cancelPaymentRequest->forCharge($charge->id);
 
                 continue;

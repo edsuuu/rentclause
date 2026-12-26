@@ -91,6 +91,24 @@ final class Charge extends Model
         return $this->lease()->firstOrFail()->landlord_id;
     }
 
+    /**
+     * Mês que começa depois da entrega das chaves. Por ele não se deve nada: o que foi pago só pode voltar.
+     */
+    public function isAfterKeys(): bool
+    {
+        $keysReturnedOn = $this->lease()->firstOrFail()->keys_returned_on;
+
+        return ! is_null($keysReturnedOn) && $this->competence > Competence::fromDate($keysReturnedOn)->toString();
+    }
+
+    /**
+     * Ainda há dinheiro do locatário nesta cobrança, contando o estorno que o provedor não concluiu.
+     */
+    public function holdsMoney(): bool
+    {
+        return $this->settled_cents > 0 || $this->payments()->whereColumn('refunded_cents', '<', 'amount_cents')->exists();
+    }
+
     public function competenceLabel(): string
     {
         return Competence::fromString($this->competence)->label();
