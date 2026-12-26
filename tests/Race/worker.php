@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Domain\EndReason;
+use App\Exceptions\LeaseException;
 use App\Exceptions\PaymentException;
 use App\Gateways\FakeGateway;
 use App\Models\Charge;
@@ -14,6 +16,8 @@ use App\Services\Billing\PaymentSync;
 use App\Services\Billing\RecordManualPayment;
 use App\Services\Billing\RefundPayment;
 use App\Services\Billing\StartPayment;
+use App\Services\Leases\EndLease;
+use App\Services\Leases\LockVersion;
 use App\Services\Notices\SendNotices;
 use App\Support\BusinessClock;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
@@ -83,6 +87,35 @@ $manual = function () use ($arguments): string {
     }
 };
 
+// Cada processo envia o rascunho de um contrato, todos do mesmo imóvel e do mesmo período.
+$send = function () use ($arguments, $number): string {
+    try {
+        app(LockVersion::class)->lock(LeaseVersion::query()->findOrFail($arguments['versions'][$number - 1]));
+
+        return 'enviou';
+    } catch (LeaseException) {
+        return 'recusou';
+    }
+};
+
+// Metade encerra o contrato, metade gera a cobrança dele.
+$end = function () use ($arguments, $number, $generate): string {
+    if ($number % 2 === 0) {
+        $generate();
+
+        return 'gerou';
+    }
+
+    try {
+        $lease = Lease::query()->findOrFail($arguments['lease']);
+        app(EndLease::class)->end($lease, EndReason::MutualAgreement, BusinessClock::today()->startOfMonth()->subDay(), $lease->landlord()->firstOrFail());
+
+        return 'encerrou';
+    } catch (LeaseException) {
+        return 'recusou';
+    }
+};
+
 $notices = fn (): string => 'enviou:'.app(SendNotices::class)->run()['sent'];
 
 echo match ($argv[1]) {
@@ -94,4 +127,6 @@ echo match ($argv[1]) {
     'start' => $start(),
     'webhook' => $deliver(),
     'sign' => $sign(),
+    'send' => $send(),
+    'end' => $end(),
 };

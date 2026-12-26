@@ -1,0 +1,22 @@
+[
+    { "name": "contrato-vivo", "account": "locadora@example.com", "path": "/locador/contratos", "open": "Casa do Bosque" },
+    { "name": "contrato-aditivo", "account": "locadora@example.com", "path": "/locador/contratos/2/versoes/2" },
+    { "name": "aditivo-novo", "account": "locador@example.com", "path": "/locador/contratos/1/aditivo" },
+    { "name": "reajuste", "account": "locadora@example.com", "path": "/locador/contratos/2/reajuste" },
+    { "name": "encerrar", "account": "locadora@example.com", "path": "/locador/contratos/2/encerrar" },
+    { "name": "acerto-locador", "account": "locadora@example.com", "path": "/locador/contratos/3/acerto" },
+    { "name": "rascunho-com-fiador", "account": "locadora@example.com", "path": "/locador/contratos", "open": "Casa da Ladeira" },
+    { "name": "esperando-fiador", "account": "locadora@example.com", "path": "/locador/contratos", "open": "Apartamento 12" },
+    { "name": "painel-pendencias", "account": "locadora@example.com", "path": "/locador" },
+    { "name": "aluguel-com-avisos", "account": "inquilino@example.com", "path": "/locatario" },
+    { "name": "aditivo-assinar", "account": "inquilino@example.com", "path": "/locatario/contratos/2/versoes/2" },
+    { "name": "saida-conta", "account": "inquilino@example.com", "path": "/locatario/saida" },
+    { "name": "saida-avisada", "account": "pagante@example.com", "path": "/locatario/saida" },
+    { "name": "saida-sem-contrato", "account": "vazia@example.com", "path": "/locatario/saida" },
+    { "name": "acerto-locatario", "account": "inquilino@example.com", "path": "/locatario/contratos/3/acerto" },
+    { "name": "fiador", "account": "fiador@example.com", "path": "/fiador/contratos" },
+    { "name": "fiador-vazio", "account": "vazia@example.com", "path": "/fiador/contratos" },
+    { "name": "fiador-declarar", "account": "fiador@example.com", "path": "/fiador/contratos", "open": "Declarar estado civil" },
+    { "name": "fiador-assinar", "account": "fiador@example.com", "path": "/fiador/contratos", "open": "Ler e assinar" },
+    { "name": "conjuge-assinar", "account": "conjuge@example.com", "path": "/fiador/contratos", "open": "Ler e assinar" }
+]

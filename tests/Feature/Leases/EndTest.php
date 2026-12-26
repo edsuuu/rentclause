@@ -1,0 +1,216 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Domain\ChargeStatus;
+use App\Domain\EndReason;
+use App\Domain\LeaseRuleViolation;
+use App\Domain\LeaseStatus;
+use App\Domain\NoticeKind;
+use App\Domain\PaymentRequestStatus;
+use App\Domain\RepossessionBasis;
+use App\Domain\SettlementStatus;
+use App\Exceptions\LeaseException;
+use App\Mail\LeaseNoticeMail;
+use App\Models\Charge;
+use App\Models\Document;
+use App\Models\ExitRequest;
+use App\Models\Lease;
+use App\Models\Notice;
+use App\Models\Settlement;
+use App\Services\Billing\StartPayment;
+use App\Services\Documents\DocumentStore;
+use App\Services\Leases\AnswerSettlement;
+use App\Services\Leases\DraftAddendum;
+use App\Services\Leases\EndLease;
+use App\Services\Leases\LockVersion;
+use App\Services\Leases\RequestExit;
+use App\Services\Leases\SendSettlement;
+use App\Support\BusinessClock;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Tests\Support\Rental;
+
+beforeEach(function (): void {
+    Storage::fake('local');
+    Mail::fake();
+    BusinessClock::fix('2027-01-10 10:00');
+});
+
+function endLease(Lease $lease, EndReason $reason, string $keysReturnedOn, ?RepossessionBasis $basis = null, ?string $noticedOn = null, bool $isJobTransfer = false): Lease
+{
+    return app(EndLease::class)->end($lease, $reason, CarbonImmutable::parse($keysReturnedOn), $lease->landlord()->firstOrFail(), $basis, is_null($noticedOn) ? null : CarbonImmutable::parse($noticedOn), $isJobTransfer);
+}
+
+function settle(Lease $lease, int $repairsCents = 0, string $note = '', ?int $depositCents = null): Settlement
+{
+    return app(SendSettlement::class)->send($lease, $repairsCents, $note, $depositCents ?? app(SendSettlement::class)->originalDepositCents($lease), $lease->landlord()->firstOrFail());
+}
+
+/**
+ * @return array<string, int>
+ */
+function itemsOf(Settlement $settlement): array
+{
+    return array_column($settlement->statement()['items'] ?? [], 'amount_cents', 'description');
+}
+
+test('o locador encerra sem o locatário nunca ter pedido nada, e não nasce mais cobrança', function (): void {
+    $lease = Rental::active();
+    BusinessClock::fix('2027-03-20 10:00');
+    $this->artisan('charges:generate')->assertSuccessful();
+
+    endLease($lease, EndReason::MutualAgreement, '2027-03-15');
+    expect($lease->refresh()->status)->toBe(LeaseStatus::Ended)
+        ->and($lease->keys_returned_on->toDateString())->toBe('2027-03-15')
+        ->and($lease->end_reason)->toBe(EndReason::MutualAgreement)
+        ->and($lease->ended_by_id)->toBe($lease->landlord_id)
+        ->and($lease->settlement()->firstOrFail()->status)->toBe(SettlementStatus::Open);
+
+    BusinessClock::fix('2027-06-10 10:00');
+    $this->artisan('charges:generate')->assertSuccessful();
+    expect($lease->charges()->pluck('competence')->all())->toBe(['2027-01', '2027-02', '2027-03']);
+
+    $notice = Notice::query()->where('kind', NoticeKind::LeaseEnded)->sole();
+    expect($notice->user_id)->toBe($lease->tenant_id);
+    $this->artisan('notices:send')->assertSuccessful();
+    Mail::assertSent(LeaseNoticeMail::class, fn (LeaseNoticeMail $mail): bool => $mail->hasTo($lease->tenant()->firstOrFail()->email));
+});
+
+test('cobrança de mês posterior às chaves é cancelada com a emissão, e aditivo e aviso abertos também fecham', function (): void {
+    $lease = Rental::active();
+    BusinessClock::fix('2027-03-20 10:00');
+    $this->artisan('charges:generate')->assertSuccessful();
+    $march = $lease->charges()->where('competence', '2027-03')->sole();
+    $paymentRequest = app(StartPayment::class)->start($march);
+    app(RequestExit::class)->request($lease, CarbonImmutable::parse('2027-04-20'), false, $lease->tenant()->firstOrFail());
+    $addendum = app(LockVersion::class)->lock(app(DraftAddendum::class)->create($lease, ['other' => 'Pode ter gato.']));
+
+    endLease($lease, EndReason::Vacated, '2027-02-20');
+    expect($march->refresh()->status)->toBe(ChargeStatus::Canceled)
+        ->and($paymentRequest->refresh()->status)->toBe(PaymentRequestStatus::Canceled)
+        ->and($lease->charges()->where('competence', '2027-02')->sole()->status)->toBe(ChargeStatus::Open)
+        ->and(ExitRequest::query()->sole()->open_lease_id)->toBeNull()
+        ->and(fn () => Rental::sign($addendum->refresh(), $lease->tenant()->firstOrFail()))->toThrow(LeaseException::class);
+});
+
+test('cobrança posterior já paga volta no acerto, e o mês das chaves devolve os dias não usados', function (): void {
+    $lease = Rental::active(['guarantee_type' => 'none', 'rent_cents' => 280_000]);
+    BusinessClock::fix('2027-03-20 10:00');
+    $this->artisan('charges:generate')->assertSuccessful();
+    foreach (['2027-01', '2027-02', '2027-03'] as $competence) {
+        Rental::pay($lease->charges()->where('competence', $competence)->sole());
+    }
+
+    endLease($lease, EndReason::MutualAgreement, '2027-02-14');
+    $settlement = settle($lease->refresh());
+    expect(itemsOf($settlement))->toBe([
+        'Dias depois da entrega das chaves, já cobrados' => -140_000,
+        'Pago por mês posterior à entrega das chaves' => -280_000,
+    ])
+        ->and($settlement->balance_cents)->toBe(-420_000)
+        ->and($lease->charges()->where('status', ChargeStatus::Paid)->count())->toBe(3);
+});
+
+test('retomada no meio do prazo é recusada citando o art. 4º, e nada muda', function (): void {
+    $lease = Rental::active();
+    BusinessClock::fix('2027-06-10 10:00');
+
+    expect(fn () => endLease($lease, EndReason::Repossession, '2027-06-10', RepossessionBasis::OwnUse))->toThrow(LeaseRuleViolation::class, 'art. 4º')
+        ->and($lease->refresh()->status)->toBe(LeaseStatus::Active)
+        ->and($lease->keys_returned_on)->toBeNull();
+
+    BusinessClock::fix('2029-09-10 10:00');
+    expect(fn () => endLease($lease, EndReason::Repossession, '2029-09-10'))->toThrow(LeaseRuleViolation::class, 'art. 46');
+    endLease($lease, EndReason::Repossession, '2029-09-10', RepossessionBasis::FreeTermination);
+    expect($lease->refresh()->end_basis)->toBe(RepossessionBasis::FreeTermination);
+});
+
+test('chaves no futuro, antes do começo, por outra pessoa ou fim de prazo antes da hora são recusados', function (): void {
+    $lease = Rental::active();
+    BusinessClock::fix('2027-06-10 10:00');
+
+    expect(fn () => endLease($lease, EndReason::MutualAgreement, '2027-06-11'))->toThrow(LeaseException::class, 'chaves')
+        ->and(fn () => endLease($lease, EndReason::MutualAgreement, '2026-12-31'))->toThrow(LeaseException::class, 'chaves')
+        ->and(fn () => endLease($lease, EndReason::TermEnded, '2027-06-10'))->toThrow(LeaseException::class, 'O prazo vai até 30/06/2029')
+        ->and(fn () => app(EndLease::class)->end($lease, EndReason::MutualAgreement, BusinessClock::today(), $lease->tenant()->firstOrFail()))->toThrow(LeaseException::class, 'Só o locador');
+
+    endLease($lease, EndReason::MutualAgreement, '2027-06-10');
+    expect(fn () => endLease($lease, EndReason::MutualAgreement, '2027-06-10'))->toThrow(LeaseException::class);
+});
+
+test('o pedido de saída guarda a conta que a pessoa viu, e não aceita dois ao mesmo tempo', function (): void {
+    // 912 dias de contrato; saindo em 30/09/2028 faltam 273.
+    $lease = Rental::active(['exit_fine_rents' => 3]);
+    $tenant = $lease->tenant()->firstOrFail();
+    $request = fn (string $leavesOn): ExitRequest => app(RequestExit::class)->request($lease, CarbonImmutable::parse($leavesOn), false, $tenant);
+
+    BusinessClock::fix('2028-08-01 10:00');
+    $exitRequest = $request('2028-09-30');
+    expect($exitRequest->fine_cents)->toBe(intdiv(555_000 * 273, 912))
+        ->and($exitRequest->missing_notice_cents)->toBe(0)
+        ->and(fn () => $request('2028-10-01'))->toThrow(LeaseException::class, 'já avisou')
+        ->and(Notice::query()->where('kind', NoticeKind::ExitRequested)->sole()->user_id)->toBe($lease->landlord_id)
+        ->and(fn () => app(RequestExit::class)->request($lease, CarbonImmutable::parse('2028-10-01'), false, $lease->landlord()->firstOrFail()))->toThrow(LeaseException::class);
+
+    app(RequestExit::class)->withdraw($exitRequest);
+    expect(fn () => $request('2028-07-31'))->toThrow(LeaseException::class, 'hoje ou depois')
+        ->and($request('2028-10-01')->id)->not->toBe($exitRequest->id);
+});
+
+test('saída em prazo indeterminado sem 30 dias de aviso cobra um mês de aluguel e encargos no acerto', function (?string $noticedOn, int $expectedCents): void {
+    $lease = Rental::active(['ends_on' => '2027-12-31', 'guarantee_type' => 'none', 'condo_fee_cents' => 40_000, 'property_tax_cents' => 5_000, 'exit_fine_rents' => 3]);
+    BusinessClock::fix('2028-03-31 10:00');
+    endLease($lease, EndReason::Vacated, '2028-03-31', noticedOn: $noticedOn);
+
+    $items = itemsOf(settle($lease->refresh()));
+    expect($items['Um mês pela falta do aviso de 30 dias (Lei 8.245/1991, art. 6º, parágrafo único)'] ?? 0)->toBe($expectedCents)
+        ->and(array_filter(array_keys($items), fn (string $item): bool => str_starts_with($item, 'Multa por sair')))->toBe([]);
+})->with(['sem aviso' => [null, 230_000], '29 dias' => ['2028-03-02', 230_000], '30 dias' => ['2028-03-01', 0]]);
+
+test('acerto a favor do locatário vira valor a devolver, sem cobrança, e o encerramento não espera a resposta', function (): void {
+    $lease = Rental::active();
+    BusinessClock::fix('2027-02-28 10:00');
+    foreach ($lease->charges()->get() as $charge) {
+        Rental::pay($charge);
+    }
+    $this->artisan('charges:generate')->assertSuccessful();
+    endLease($lease, EndReason::MutualAgreement, '2027-02-28');
+    $charges = Charge::query()->count();
+
+    expect(fn () => settle($lease->refresh(), depositCents: 369_999))->toThrow(LeaseException::class, 'art. 38, § 2º')
+        ->and(fn () => settle($lease, 10_000))->toThrow(LeaseException::class, 'reparos');
+
+    $settlement = settle($lease, 20_000, 'Pintura da sala', 372_500);
+    expect($settlement->balance_cents)->toBe(185_000 + 20_000 - 372_500)
+        ->and($settlement->status)->toBe(SettlementStatus::Unanswered)
+        ->and($settlement->status->label())->toContain('Não aceito')
+        ->and(Charge::query()->count())->toBe($charges)
+        ->and($lease->refresh()->status)->toBe(LeaseStatus::Ended)
+        ->and(app(DocumentStore::class)->read(Document::query()->where('kind', 'termination')->sole()))->toStartWith('%PDF-')
+        ->and(Notice::query()->where('kind', NoticeKind::SettlementSent)->sole()->user_id)->toBe($lease->tenant_id);
+});
+
+test('o locatário responde só à conta que leu, e aceito não muda mais', function (): void {
+    $lease = Rental::active();
+    $tenant = $lease->tenant()->firstOrFail();
+    endLease($lease, EndReason::MutualAgreement, '2027-01-10');
+    $answer = app(AnswerSettlement::class);
+    $settlement = settle($lease->refresh(), 20_000, 'Pintura');
+    $read = (string) $settlement->content_sha256;
+
+    $answer->dispute($settlement, $read, 'A parede já estava assim', $tenant);
+    expect($settlement->refresh()->status)->toBe(SettlementStatus::Disputed)
+        ->and($settlement->answer_reason)->toBe('A parede já estava assim');
+
+    $settlement = settle($lease, 10_000, 'Metade da pintura');
+    expect($settlement->status)->toBe(SettlementStatus::Unanswered)
+        ->and($settlement->answer_reason)->toBeNull()
+        ->and(fn () => $answer->accept($settlement, $read, $tenant))->toThrow(LeaseException::class, 'mudou')
+        ->and(fn () => $answer->accept($settlement, (string) $settlement->content_sha256, Rental::user()))->toThrow(LeaseException::class);
+
+    $answer->accept($settlement, (string) $settlement->content_sha256, $tenant);
+    expect($settlement->refresh()->status)->toBe(SettlementStatus::Accepted)
+        ->and(fn () => settle($lease, 90_000, 'Mais uma coisa'))->toThrow(LeaseException::class, 'já aceitou');
+});

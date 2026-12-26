@@ -19,9 +19,11 @@ use App\Models\PaymentEvent;
 use App\Models\PaymentRequest;
 use App\Models\Receipt;
 use App\Models\Refund;
+use App\Models\Settlement;
 use App\Models\Signature;
 use App\Models\User;
 use App\Services\Billing\StartPayment;
+use App\Services\Leases\DraftLease;
 use App\Support\BusinessClock;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -141,6 +143,30 @@ test('20 agendadores ao mesmo tempo enviam cada aviso uma vez', function (): voi
     expect($sent)->toBe(4)
         ->and(Notice::query()->count())->toBe(4)
         ->and(Notice::query()->whereNull('sent_at')->orWhere('attempts', '!=', 1)->count())->toBe(0);
+});
+
+test('20 envios ao mesmo tempo, do mesmo imóvel, deixam um contrato aguardando assinatura', function (): void {
+    $landlord = Rental::user('Locador de Teste');
+    $property = Rental::property($landlord);
+    $versions = array_map(fn (): int => app(DraftLease::class)->create($property, Rental::user(), Rental::terms())->id, range(1, 20));
+
+    expect(Race::run(20, 'send', ['versions' => $versions]))->toEqual(['enviou' => 1, 'recusou' => 19])
+        ->and(Lease::query()->where('status', LeaseStatus::AwaitingSignature)->count())->toBe(1);
+});
+
+test('encerrar 10 vezes enquanto 10 processos geram cobrança deixa um acerto e nenhuma cobrança posterior aberta', function (): void {
+    $lease = Rental::active([
+        'starts_on' => BusinessClock::today()->startOfMonth()->subMonth()->toDateString(),
+        'ends_on' => BusinessClock::today()->addMonths(30)->toDateString(),
+    ]);
+    $lease->charges()->where('competence', BusinessClock::today()->format('Y-m'))->each(function (Charge $charge): void {
+        $charge->items()->delete();
+        $charge->delete();
+    });
+
+    expect(Race::run(20, 'end', ['lease' => $lease->id]))->toEqual(['encerrou' => 1, 'gerou' => 10, 'recusou' => 9])
+        ->and(Settlement::query()->count())->toBe(1)
+        ->and($lease->charges()->where('status', ChargeStatus::Open)->pluck('competence')->all())->toBe([BusinessClock::today()->startOfMonth()->subDay()->format('Y-m')]);
 });
 
 /*

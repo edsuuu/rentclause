@@ -49,7 +49,10 @@ test('o locador cria, corrige e envia o contrato pela tela', function (): void {
         ->set('billingMode', 'prepaid')
         ->set('guaranteeType', 'deposit')
         ->call('save')
-        ->assertHasErrors('billingMode')
+        ->assertHasErrors('deposit')
+        ->set('deposit', '3.700,00')
+        ->call('save')
+        ->assertHasErrors('lease')
         ->assertSee('art. 42');
     $form->set('billingMode', 'postpaid')->call('save')->assertHasNoErrors();
 

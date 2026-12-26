@@ -192,9 +192,9 @@ test('condição que o contrato não aceita também não vira convite', function
         ->set('tenantEmail', 'convidada@example.com')
         ->set('rent', '1.850,00')
         ->set('billingMode', 'prepaid')
-        ->set('guaranteeType', 'deposit')
+        ->set('guaranteeType', 'insurance')
         ->call('save')
-        ->assertHasErrors('billingMode');
+        ->assertHasErrors('lease');
     expect(Invitation::query()->count())->toBe(0);
     Notification::assertNothingSent();
 });

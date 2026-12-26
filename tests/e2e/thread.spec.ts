@@ -30,6 +30,7 @@ test('do contrato assinado ao recibo, com o locador e o locatário em dois naveg
     await landlord.getByLabel('Aluguel por mês').fill('1.850,00');
     await landlord.getByLabel('Condomínio por mês').fill('400,00');
     await landlord.getByLabel('Garantia').selectOption('deposit');
+    await landlord.getByLabel('Valor da caução').fill('3.700,00');
     await landlord.getByLabel('Dia do vencimento').fill('5');
     await landlord.getByRole('button', { name: 'Salvar rascunho' }).click();
 
