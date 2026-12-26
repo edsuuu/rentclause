@@ -25,7 +25,7 @@ beforeEach(function (): void {
 
 test('criar conta valida o CPF e manda o link de confirmação', function (): void {
     Notification::fake();
-    $data = ['name' => 'Pessoa Nova', 'cpf' => '000.000.007-20', 'email' => 'Nova@Example.com', 'password' => 'senha de teste', 'password_confirmation' => 'senha de teste'];
+    $data = ['name' => 'Pessoa Nova', 'cpf' => '000.000.007-20', 'email' => 'Nova@Example.com', 'password' => 'senha de teste', 'password_confirmation' => 'senha de teste', 'privacy' => '1'];
 
     $this->post(route('register.store'), $data)->assertSessionHasErrors('cpf');
     $this->post(route('register.store'), [...$data, 'cpf' => Rental::cpf(777)])->assertRedirect();

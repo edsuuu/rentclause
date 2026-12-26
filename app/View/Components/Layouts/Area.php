@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\View\Components\Layouts;
 
+use App\Domain\ManagerPermission;
+use App\Models\Consent;
 use App\Models\User;
+use App\Services\Privacy\RecordConsent;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\Component;
@@ -18,23 +21,34 @@ final class Area extends Component
         ['landlord.dashboard', 'Painel', 'house', 'landlord.dashboard'],
         ['landlord.properties.index', 'Imóveis', 'key-round', 'landlord.properties.*'],
         ['landlord.leases.index', 'Contratos', 'file-text', 'landlord.leases.*'],
-        ['landlord.charges', 'Cobranças', 'wallet', 'landlord.charges'],
+        ['landlord.charges', 'Cobranças', 'wallet', 'landlord.charges*'],
         ['landlord.receipts', 'Recibos', 'receipt', 'landlord.receipts'],
-        ['landlord.inspections', 'Vistorias', 'camera', 'landlord.inspections'],
-        ['landlord.maintenance', 'Chamados', 'wrench', 'landlord.maintenance'],
+        ['landlord.inspections', 'Vistorias', 'camera', 'landlord.inspections*'],
+        ['landlord.maintenance', 'Chamados', 'wrench', 'landlord.maintenance*'],
         ['landlord.managers', 'Administradores', 'users', 'landlord.managers'],
+    ];
+
+    /** Quem só administra vê o que lhe deram. O que falta aqui é só do dono dos imóveis. */
+    private const array MANAGER_LINKS = [
+        'landlord.dashboard' => null,
+        'landlord.leases.index' => ManagerPermission::Leases,
+        'landlord.charges' => ManagerPermission::Finances,
+        'landlord.receipts' => ManagerPermission::Finances,
+        'landlord.inspections' => ManagerPermission::Leases,
+        'landlord.maintenance' => ManagerPermission::Maintenance,
+        'landlord.managers' => null,
     ];
 
     private const array TENANT_LINKS = [
         ['tenant.dashboard', 'Aluguel', 'key-round', 'tenant.dashboard'],
         ['tenant.receipts', 'Recibos', 'receipt', 'tenant.receipts'],
         ['tenant.leases.index', 'Contratos', 'file-text', 'tenant.leases.*'],
-        ['tenant.maintenance', 'Chamados', 'wrench', 'tenant.maintenance'],
+        ['tenant.maintenance', 'Chamados', 'wrench', 'tenant.maintenance*'],
     ];
 
     private const array TENANT_MORE_LINKS = [
-        ['tenant.charges', 'Histórico', 'clock', 'tenant.charges'],
-        ['tenant.inspections', 'Vistorias', 'camera', 'tenant.inspections'],
+        ['tenant.charges', 'Histórico', 'clock', 'tenant.charges*'],
+        ['tenant.inspections', 'Vistorias', 'camera', 'tenant.inspections*'],
         ['tenant.exit', 'Pedido de saída', 'door-open', 'tenant.exit'],
     ];
 
@@ -43,6 +57,20 @@ final class Area extends Component
     ];
 
     public function __construct(public string $title, public string $area) {}
+
+    /**
+     * @return array<int, array{string, string, string, string}>
+     */
+    private function landlordLinks(User $user): array
+    {
+        $permissions = $user->managerPermissions();
+        if (empty($permissions) || $user->isLandlord()) {
+            return self::LANDLORD_LINKS;
+        }
+
+        return array_values(array_filter(self::LANDLORD_LINKS, fn (array $link): bool => array_key_exists($link[0], self::MANAGER_LINKS)
+            && (is_null(self::MANAGER_LINKS[$link[0]]) || in_array(self::MANAGER_LINKS[$link[0]], $permissions, true))));
+    }
 
     /**
      * @param  array<int, array{string, string, string, string}>  $links
@@ -63,10 +91,12 @@ final class Area extends Component
      */
     private function accountLinks(User $user, bool $isLandlord): array
     {
+        $isOnLandlordSide = $user->isLandlord() || ! empty($user->managerPermissions());
         if ($this->area === 'guarantor') {
             return array_values(array_filter([
                 $user->isTenant() || $user->isInvited() ? ['tenant.dashboard', 'Ir para a área do locatário', 'arrow-left-right', 'tenant.dashboard'] : null,
-                $user->isLandlord() ? ['landlord.dashboard', 'Ir para a área do locador', 'arrow-left-right', 'landlord.dashboard'] : null,
+                $isOnLandlordSide ? ['landlord.dashboard', 'Ir para a área do locador', 'arrow-left-right', 'landlord.dashboard'] : null,
+                ['guarantor.account', 'Conta', 'user', '*.account'],
             ]));
         }
 
@@ -77,7 +107,7 @@ final class Area extends Component
         }
 
         if (! $isLandlord) {
-            array_unshift($links, $user->isLandlord()
+            array_unshift($links, $isOnLandlordSide
                 ? ['landlord.dashboard', 'Ir para a área do locador', 'arrow-left-right', 'landlord.dashboard']
                 : ['landlord.dashboard', 'Tenho imóvel para alugar', 'plus', 'landlord.dashboard']);
         }
@@ -100,13 +130,14 @@ final class Area extends Component
                 default => 'tenant.dashboard',
             }),
             'links' => $this->links(match ($this->area) {
-                'landlord' => self::LANDLORD_LINKS,
+                'landlord' => $this->landlordLinks($user),
                 'guarantor' => self::GUARANTOR_LINKS,
                 default => self::TENANT_LINKS,
             }),
             'moreLinks' => $this->links($this->area === 'tenant' ? self::TENANT_MORE_LINKS : []),
             'accountLinks' => $this->links($this->accountLinks($user, $isLandlord)),
-            'personName' => $user->name,
+            'accountUrl' => route("{$this->area}.account"),
+            'needsConsent' => Consent::query()->where('user_id', $user->id)->where('text_version', RecordConsent::currentVersion())->doesntExist(),
         ]);
     }
 }

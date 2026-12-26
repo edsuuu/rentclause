@@ -36,11 +36,11 @@ final class LeaseController
     /**
      * O PDF da última versão assinada. Antes da última assinatura ele não existe.
      */
-    public function pdf(Lease $lease, DocumentStore $documentStore, DocumentController $documents): Response
+    public function pdf(#[CurrentUser] User $user, Lease $lease, DocumentStore $documentStore, DocumentController $documents): Response
     {
         $document = Document::query()->where('lease_id', $lease->id)->where('kind', 'contract')->latest('id')->firstOrFail();
 
-        return $documents->show($document, $documentStore);
+        return $documents->show($user, $document, $documentStore);
     }
 
     /**

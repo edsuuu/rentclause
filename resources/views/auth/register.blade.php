@@ -7,6 +7,12 @@
         <x-ui.field name="email" label="E-mail" type="email" :value="old('email', session('invited_email'))" autocomplete="username" required />
         <x-ui.field name="password" label="Senha" type="password" autocomplete="new-password" hint="Pelo menos 10 caracteres." minlength="10" required />
         <x-ui.field name="password_confirmation" label="Repita a senha" type="password" autocomplete="new-password" required />
+        <label class="check">
+            <input type="checkbox" name="privacy" value="1" @checked(old('privacy')) required>
+            <span>Li e aceito o aviso de privacidade.</span>
+        </label>
+        <x-ui.error name="privacy" />
+        <a href="{{ route('privacy') }}" target="_blank" rel="noopener">Ler o aviso de privacidade</a>
         <button class="button button-big" type="submit">Criar conta</button>
     </form>
     <a href="{{ route('login') }}">Já tenho conta</a>

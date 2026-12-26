@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Models\User;
+use App\Services\Privacy\RecordConsent;
 use Illuminate\Database\Seeder;
 
 final class UserSeeder extends Seeder
@@ -27,8 +28,13 @@ final class UserSeeder extends Seeder
 
     public const string GUARANTOR_SPOUSE = 'conjuge@example.com';
 
+    /** Cuida dos chamados e dos contratos do primeiro locador, por ManagerSeeder. */
+    public const string ADMINISTRATOR = 'administradora@example.com';
+
     /** Só para ambiente local e de teste. */
     public const string PASSWORD = 'senha de teste';
+
+    public function __construct(private readonly RecordConsent $recordConsent) {}
 
     public function run(): void
     {
@@ -41,13 +47,13 @@ final class UserSeeder extends Seeder
             self::GUARANTEED_TENANT => ['Júlia Reis Barros', '00000000604'],
             self::GUARANTOR => ['Tadeu Barros', '00000000787'],
             self::GUARANTOR_SPOUSE => ['Marta Lopes Barros', '00000000868'],
+            self::ADMINISTRATOR => ['Ivone Castro', '00000000949'],
         ];
 
         foreach ($people as $email => [$name, $cpf]) {
-            User::query()
-                ->firstOrNew(['email' => $email])
-                ->forceFill(['name' => $name, 'cpf' => $cpf, 'password' => self::PASSWORD, 'email_verified_at' => now()->subYear()])
-                ->save();
+            $user = User::query()->firstOrNew(['email' => $email]);
+            $user->forceFill(['name' => $name, 'cpf' => $cpf, 'password' => self::PASSWORD, 'email_verified_at' => now()->subYear()])->save();
+            $this->recordConsent->accept($user);
         }
     }
 }

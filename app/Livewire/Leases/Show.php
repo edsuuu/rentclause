@@ -5,17 +5,20 @@ declare(strict_types=1);
 namespace App\Livewire\Leases;
 
 use App\Domain\AdjustmentIndex;
+use App\Domain\AuditAction;
 use App\Domain\GuaranteeType;
 use App\Domain\LeaseRules;
 use App\Domain\LeaseStatus;
 use App\Domain\LeaseVersionKind;
 use App\Domain\LeaseVersionStatus;
+use App\Domain\ManagerPermission;
 use App\Domain\Money;
 use App\Exceptions\LeaseException;
 use App\Models\Lease;
 use App\Models\LeaseTerm;
 use App\Models\LeaseVersion;
 use App\Models\User;
+use App\Services\Access\AuditLog;
 use App\Services\Documents\ContractPdf;
 use App\Services\Leases\ActivateLease;
 use App\Services\Leases\ApplyAdjustment;
@@ -64,7 +67,7 @@ final class Show extends Component
         $this->version($lease);
     }
 
-    public function send(LockVersion $lockVersion): void
+    public function send(LockVersion $lockVersion, AuditLog $auditLog): void
     {
         $lease = $this->lease();
         $version = $this->version($lease);
@@ -72,6 +75,7 @@ final class Show extends Component
 
         try {
             $lockVersion->lock($version);
+            $auditLog->add($this->user(), AuditAction::LeaseSent, $lease->id, $lease->landlord_id);
         } catch (LeaseException $exception) {
             $this->addError('lease', $exception->getMessage());
         }
@@ -162,7 +166,7 @@ final class Show extends Component
     }
 
     /**
-     * Rascunho é só do locador, e versão antiga só de quem ia assinar.
+     * Rascunho é só do lado do locador, e versão antiga só de quem ia assinar.
      *
      * @throws JsonException
      */
@@ -181,19 +185,20 @@ final class Show extends Component
      */
     private function canRead(Lease $lease, LeaseVersion $version): bool
     {
-        return $lease->landlord_id === Auth::id()
+        return $this->user()->actsFor($lease->landlord_id, ManagerPermission::Leases)
             || ($version->status !== LeaseVersionStatus::Draft && array_key_exists((int) Auth::id(), $version->signatories()));
     }
 
     /**
-     * A pessoa tem um papel só em cada contrato; o endereço dos links sai dele.
+     * A pessoa tem um papel só em cada contrato; o endereço dos links sai dele. Quem não é parte e chegou até aqui
+     * é o administrador do locador.
      */
     private function area(Lease $lease): string
     {
         return match (Auth::id()) {
-            $lease->landlord_id => 'landlord',
             $lease->tenant_id => 'tenant',
-            default => 'guarantor',
+            $lease->guarantor_id, $lease->guarantor_spouse_id => 'guarantor',
+            default => 'landlord',
         };
     }
 
@@ -319,7 +324,7 @@ final class Show extends Component
             'closing' => $this->closing($version),
             'otherVersions' => $this->otherVersions($lease, $version),
             'facts' => is_null($this->number) ? $this->facts($lease, $applyAdjustment) : [],
-            'years' => $showsMoney ? LeaseTimeline::years($lease) : [],
+            'years' => $showsMoney && ($area === 'tenant' || $this->user()->actsFor($lease->landlord_id, ManagerPermission::Finances)) ? LeaseTimeline::years($lease) : [],
             'exitRequest' => $showsMoney ? $this->exitRequest($lease) : null,
             'adjustments' => ! $showsMoney ? [] : $lease->terms->whereNotNull('document_id')->map(fn (LeaseTerm $term): array => [
                 'url' => route('documents.show', (int) $term->document_id),

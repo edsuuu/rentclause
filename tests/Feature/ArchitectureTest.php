@@ -19,7 +19,7 @@ test('tela, controlador e comando não gravam contrato, cobrança nem pagamento'
     }
 
     expect($files)->not->toBeEmpty();
-    $models = 'Lease|LeaseVersion|LeaseTerm|Signature|Charge|ChargeItem|Payment|PaymentRequest|PaymentEvent|PaymentAccount|Receipt|ReceiptCounter|Refund|Notice|FakeCharge|FakeRefund|Document|ExitRequest|Settlement';
+    $models = 'Lease|LeaseVersion|LeaseTerm|Signature|Charge|ChargeItem|Payment|PaymentRequest|PaymentEvent|PaymentAccount|Receipt|ReceiptCounter|Refund|Notice|FakeCharge|FakeRefund|Document|ExitRequest|Settlement|Inspection|InspectionRoom|InspectionPhoto|MaintenanceRequest|MaintenanceMessage|PropertyManager|Consent|DocumentAccess|AuditEntry';
     foreach ($files as $file) {
         $code = (string) file_get_contents($file);
         expect(preg_match("/\b({$models})::(query\(\)[^;]*->)?(create|insert|insertOrIgnore|update|delete|upsert|firstOrCreate|updateOrCreate)\(/", $code))

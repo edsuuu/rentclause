@@ -5,18 +5,26 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Domain\ChargeStatus;
+use App\Domain\InspectionKind;
+use App\Domain\ManagerPermission;
 use App\Models\Lease;
 use App\Models\LeaseVersion;
 use App\Models\Property;
 use App\Models\User;
+use App\Services\Billing\CancelCharge;
 use App\Services\Billing\GenerateCharges;
+use App\Services\Billing\RecordManualPayment;
+use App\Services\Inspections\ManageInspection;
 use App\Services\Invitations\InviteTenant;
 use App\Services\Leases\DraftLease;
 use App\Services\Leases\LockVersion;
 use App\Services\Leases\RequestExit;
+use App\Services\Managers\ManageManagers;
+use App\Services\Privacy\RecordConsent;
 use App\Services\Properties\StorePropertyPhoto;
 use App\Support\BusinessClock;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\InspectionSeeder;
 use Illuminate\Database\Seeder;
 
 /**
@@ -42,12 +50,47 @@ final class ScreenSeeder extends Seeder
         $payer = $this->person('Davi Moura', 'pagante@example.com');
         $leaving = $this->lease($this->create($both, 'Casa da Vila Nova'), $payer, '2026-11-01', unpaid: 1);
         app(RequestExit::class)->request($leaving, BusinessClock::today()->addDays(45), false, $payer);
+        $this->compared($leaving, $both, $payer);
         $owner = $this->person('Dora Meireles', 'dona@example.com');
         $this->create($owner, 'Casa da Figueira');
         $this->person('Saulo Prado', 'morador@example.com');
         $this->person('Elisa Prado', 'avalista@example.com');
         $this->lease($this->create($owner, 'Sala do Jardim'), $this->person('Lauro Pires', 'saindo@example.com'), '2026-10-01', unpaid: 0, terms: ['exit_fine_rents' => 3]);
         $this->lease($this->create($busy, 'Estúdio da Rua do Porto'), $both, '2026-10-01', unpaid: 1);
+
+        $this->billing($this->person('Heitor Paz', 'recebe@example.com'), $this->person('Lívia Torres', 'emparte@example.com'));
+        $offered = $this->person('Gilda Ramos', 'convitadm@example.com');
+        app(ManageManagers::class)->invite($owner, $offered->email, [ManagerPermission::Finances]);
+        $finances = $this->person('Noé Freitas', 'financeiro@example.com');
+        app(ManageManagers::class)->accept(app(ManageManagers::class)->invite($busy, $finances->email, [ManagerPermission::Finances]), $finances);
+        $this->person('Tomás Leal', 'apagar@example.com');
+    }
+
+    /**
+     * Uma cobrança em cada situação: paga com excedente e devolução, paga em parte e atrasada, cancelada e em aberto.
+     */
+    private function billing(User $landlord, User $tenant): void
+    {
+        $lease = $this->lease($this->create($landlord, 'Casa do Mirante'), $tenant, '2026-08-01', unpaid: 4, terms: ['fine_basis_points' => 200, 'monthly_interest_basis_points' => 100]);
+        [$extra, $partial, $canceled] = $lease->charges()->where('status', ChargeStatus::Open)->orderBy('competence')->get()->all();
+        BusinessClock::at("{$extra->due_on->toDateString()} 09:30", fn () => Rental::overpay($extra, $landlord, 15_000));
+        app(RecordManualPayment::class)->record($partial, 80_000, $partial->due_on, 'Pago em dinheiro', $landlord);
+        app(CancelCharge::class)->cancel($canceled, 'Mês combinado sem cobrança', $landlord);
+    }
+
+    /**
+     * Entrada travada e saída com a mesma sala manchada, para a comparação lado a lado.
+     */
+    private function compared(Lease $lease, User $landlord, User $tenant): void
+    {
+        $seeder = app(InspectionSeeder::class);
+        $entry = $seeder->fill($lease, InspectionKind::Entry, $landlord, [
+            'Sala' => ['Pintura nova, sem marca.', '#d9c7a3', false],
+            'Quarto dos fundos, com a janela que dá para o quintal' => ['Porta com chave. Vidro inteiro.', '#c3cfae', false],
+        ]);
+        app(ManageInspection::class)->accept($entry, $entry->revision, $landlord);
+        app(ManageInspection::class)->accept($entry, $entry->revision, $tenant);
+        $seeder->fill($lease, InspectionKind::Exit, $tenant, ['Sala' => ['Mancha de água na parede, ao lado da janela.', '#d9c7a3', true]]);
     }
 
     private function busyLandlord(User $landlord): void
@@ -85,6 +128,8 @@ final class ScreenSeeder extends Seeder
             'password' => Rental::PASSWORD,
             'email_verified_at' => now()->subYear(),
         ])->save();
+
+        app(RecordConsent::class)->accept($user);
 
         return $user->refresh();
     }

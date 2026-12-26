@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Livewire\Landlord\Leases;
 
 use App\Domain\InvitationStatus;
+use App\Domain\ManagerPermission;
 use App\Domain\Money;
 use App\Exceptions\InvitationException;
 use App\Models\Invitation;
 use App\Models\Lease;
+use App\Models\User;
 use App\Services\Invitations\InviteTenant;
 use App\Support\BusinessClock;
 use Illuminate\Contracts\View\View;
@@ -51,19 +53,27 @@ final class Index extends Component
 
     private function invitation(int $id): Invitation
     {
-        return Invitation::query()->forTenant()->where('landlord_id', Auth::id())->findOrFail($id);
+        return Invitation::query()->forTenant()->whereIn('landlord_id', $this->user()->landlordIdsFor(ManagerPermission::Leases))->findOrFail($id);
+    }
+
+    private function user(): User
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        return $user;
     }
 
     public function render(): View
     {
         $leases = Lease::query()
-            ->where('landlord_id', Auth::id())
+            ->managedBy($this->user(), ManagerPermission::Leases)
             ->with(['property', 'tenant', 'latestVersion', 'terms'])
             ->latest('id')
             ->paginate(20);
 
         return view('livewire.landlord.leases.index', [
-            'invitations' => Invitation::query()->open()->forTenant()->where('landlord_id', Auth::id())->with('property')->latest('id')->get()
+            'invitations' => Invitation::query()->open()->forTenant()->whereIn('landlord_id', $this->user()->landlordIdsFor(ManagerPermission::Leases))->with('property')->latest('id')->get()
                 ->map(fn (Invitation $invitation): array => [
                     'id' => $invitation->id,
                     'email' => $invitation->email,

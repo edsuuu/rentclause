@@ -1,5 +1,5 @@
 <div class="stack" wire:poll.5s>
-    @if (! $hasProperty)
+    @if (! $hasProperty && ! $isManager)
         <x-ui.empty title="Comece pelo imóvel">
             <p>Cadastre o endereço e as fotos. Depois, monte o contrato e convide o inquilino pelo e-mail dele.</p>
             <a class="button" href="{{ route('landlord.properties.create') }}">Cadastrar o primeiro imóvel</a>
@@ -12,24 +12,7 @@
     @endif
 
     @if (! empty($charges))
-        <section class="tally" aria-label="Valores de {{ $month['label'] }}">
-            <div class="tally-main">
-                <p>Vence em {{ $month['label'] }}</p>
-                <p class="figure">{{ $month['expected'] }}</p>
-            </div>
-            <div>
-                <p>Já entrou</p>
-                <p class="figure figure-paid" data-testid="month-paid">{{ $month['paid'] }}</p>
-            </div>
-            <div>
-                <p>Falta entrar</p>
-                <p class="figure">{{ $month['open'] }}</p>
-            </div>
-            <div>
-                <p>Em atraso, de qualquer mês</p>
-                <p @class(['figure', 'figure-overdue' => $month['hasOverdue']])>{{ $month['overdue'] }}</p>
-            </div>
-        </section>
+        <x-billing.month :month="$month" />
     @endif
 
     @if (! is_null($lease))
@@ -78,7 +61,9 @@
                 </div>
                 <x-ui.timeline :years="$lease['years']" />
                 <p role="status">
-                    @if (is_null($lease['lastPayment']))
+                    @if (! $lease['showsMoney'])
+                        A sua permissão não mostra os pagamentos deste contrato.
+                    @elseif (is_null($lease['lastPayment']))
                         Nenhum pagamento neste contrato ainda.
                     @else
                         Último pagamento: {{ $lease['lastPayment'] }}.
@@ -90,6 +75,13 @@
         <x-ui.empty title="Nenhum contrato ativo">
             <p>O contrato e a linha do tempo dos meses aparecem aqui quando as duas partes assinarem.</p>
             <a class="button button-plain" href="{{ route('landlord.leases.index') }}">Ver contratos e convites</a>
+        </x-ui.empty>
+    @endif
+
+    @if ($isManager && ! $hasProperty && is_null($lease) && empty($charges) && empty($tasks))
+        <x-ui.empty title="Nada esperando você">
+            <p>O que precisar de você nos imóveis que administra aparece aqui.</p>
+            <a class="button button-plain" href="{{ route('landlord.managers') }}">Ver as suas permissões</a>
         </x-ui.empty>
     @endif
 
@@ -125,22 +117,12 @@
                 <tbody role="rowgroup">
                     @foreach ($charges as $charge)
                         <tr role="row" wire:key="charge-{{ $charge['id'] }}" data-testid="charge">
-                            <td role="cell" data-label="Mês de uso">{{ $charge['competence'] }}</td>
+                            <td role="cell" data-label="Mês de uso"><a href="{{ route('landlord.charges.show', $charge['id']) }}">{{ $charge['competence'] }}<span class="sr-only">, {{ $charge['tenant'] }}</span></a></td>
                             <td role="cell" data-label="Imóvel">{{ $charge['property'] }}</td>
                             <td role="cell" data-label="Locatário">{{ $charge['tenant'] }}</td>
                             <td role="cell" data-label="Vence em">{{ $charge['due_on'] }}</td>
                             <td role="cell" data-label="Valor" class="number">{{ $charge['total'] }}</td>
-                            <td role="cell" data-label="Situação"><span @class(['paid' => $charge['isPaid'], 'error' => $charge['isOverdue']]) data-testid="charge-status">
-                                @if ($charge['isPaid'])
-                                    Paga
-                                @elseif ($charge['isCanceled'])
-                                    Cancelada
-                                @elseif ($charge['isOverdue'])
-                                    Em atraso
-                                @else
-                                    Em aberto
-                                @endif
-                            </span></td>
+                            <td role="cell" data-label="Situação"><span @class(['paid' => $charge['isPaid'], 'error' => $charge['isOverdue']]) data-testid="charge-status">{{ $charge['status'] }}</span></td>
                             <td role="cell" data-label="Recibo">
                                 @forelse ($charge['receipts'] as $receipt)
                                     <a href="{{ route('receipts.pdf', $receipt['id']) }}">Recibo {{ $receipt['number'] }}</a>
@@ -153,7 +135,7 @@
                 </tbody>
             </table>
             @if (count($charges) === $listedCharges)
-                <p class="soft">As {{ $listedCharges }} mais recentes. As anteriores estão em cada contrato e nos recibos.</p>
+                <p class="soft">As {{ $listedCharges }} mais recentes. Todas estão em <a href="{{ route('landlord.charges') }}">Cobranças</a>.</p>
             @endif
         </section>
     @endif

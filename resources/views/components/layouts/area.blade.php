@@ -32,6 +32,9 @@
             @if (session('status'))
                 <p class="notice notice-good" role="status">{{ session('status') }}</p>
             @endif
+            @if ($needsConsent)
+                <p class="notice">O aviso de privacidade tem uma versão nova. <a href="{{ $accountUrl }}">Ler e aceitar em Conta</a></p>
+            @endif
             {{ $slot }}
         </main>
 

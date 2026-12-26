@@ -64,7 +64,7 @@ test('quem não tem conta recebe o convite, cria a conta, aceita e tem o e-mail 
     $this->get(route('register'))->assertSee('value="convidada@example.com"', escape: false);
     $this->post(route('register.store'), [
         'name' => 'Pessoa Convidada', 'cpf' => Rental::cpf(888), 'email' => 'convidada@example.com',
-        'password' => Rental::PASSWORD, 'password_confirmation' => Rental::PASSWORD,
+        'password' => Rental::PASSWORD, 'password_confirmation' => Rental::PASSWORD, 'privacy' => '1',
     ])->assertRedirect($url);
 
     $guest = User::query()->where('email', 'convidada@example.com')->sole();

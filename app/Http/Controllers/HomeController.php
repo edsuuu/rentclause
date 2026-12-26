@@ -16,6 +16,7 @@ final class HomeController
         return redirect()->route(match (true) {
             is_null($user) || $user->isLandlord() => 'landlord.dashboard',
             $user->isTenant() || $user->isInvited() => 'tenant.dashboard',
+            ! empty($user->managerPermissions()) => 'landlord.dashboard',
             $user->isGuarantor() => 'guarantor.leases.index',
             default => 'landlord.dashboard',
         });

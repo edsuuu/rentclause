@@ -12,16 +12,16 @@ export class CopyButton {
         const field = document.getElementById(button.dataset.copy);
         try {
             await navigator.clipboard.writeText(field.value);
-            this.announce('Código copiado');
+            this.announce(button, 'Código copiado');
         } catch {
             field.focus();
             field.select();
-            this.announce('Selecionado: copie com o teclado');
+            this.announce(button, 'Selecionado: copie com o teclado');
         }
     }
 
-    announce(message) {
-        document.querySelectorAll('[data-copy-message]').forEach((element) => {
+    announce(button, message) {
+        button.parentElement.querySelectorAll('[data-copy-message]').forEach((element) => {
             element.textContent = message;
         });
     }

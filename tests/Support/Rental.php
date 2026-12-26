@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Domain\ManagerPermission;
 use App\Domain\MaritalStatus;
 use App\Domain\PropertyRegime;
 use App\Domain\SignatoryRole;
@@ -13,19 +14,24 @@ use App\Models\Invitation;
 use App\Models\Lease;
 use App\Models\LeaseVersion;
 use App\Models\Property;
+use App\Models\PropertyManager;
 use App\Models\PropertyPhoto;
 use App\Models\Receipt;
 use App\Models\Signature;
 use App\Models\User;
 use App\Services\Billing\PaymentSync;
+use App\Services\Billing\RecordManualPayment;
 use App\Services\Billing\StartPayment;
 use App\Services\Invitations\InviteTenant;
 use App\Services\Leases\DraftLease;
 use App\Services\Leases\LockVersion;
 use App\Services\Leases\ManageGuarantor;
 use App\Services\Leases\SignVersion;
+use App\Services\Managers\ManageManagers;
 use App\Services\Properties\StorePropertyPhoto;
+use App\Support\BusinessClock;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * Pessoas, imóveis e contratos fictícios, montados pelos mesmos serviços que as telas usam.
@@ -73,7 +79,26 @@ final class Rental
      */
     public static function photo(Property $property, int $width = 800, int $height = 600): PropertyPhoto
     {
-        return app(StorePropertyPhoto::class)->store($property, (string) UploadedFile::fake()->image('foto.jpg', $width, $height)->getContent());
+        return app(StorePropertyPhoto::class)->store($property, self::photoContents($width, $height));
+    }
+
+    public static function photoContents(int $width = 80, int $height = 60): string
+    {
+        return (string) UploadedFile::fake()->image('foto.jpg', $width, $height)->getContent();
+    }
+
+    /**
+     * Convida e aceita, como as duas pessoas fariam.
+     *
+     * @param  array<int, ManagerPermission>  $permissions
+     */
+    public static function manage(User $landlord, User $manager, array $permissions): PropertyManager
+    {
+        Notification::fake();
+        $management = app(ManageManagers::class)->invite($landlord, $manager->email, $permissions);
+        app(ManageManagers::class)->accept($management, $manager);
+
+        return $management->refresh();
     }
 
     /**
@@ -206,6 +231,17 @@ final class Rental
         app(FakeGateway::class)->pay($paymentId);
 
         return $paymentId;
+    }
+
+    /**
+     * O locatário paga o código inteiro no banco e o locador dá baixa em parte antes de o aviso chegar: a parte vira
+     * excedente.
+     */
+    public static function overpay(Charge $charge, User $landlord, int $extraCents): void
+    {
+        $paymentId = self::payAtBank($charge);
+        app(RecordManualPayment::class)->record($charge, $extraCents, BusinessClock::today(), 'Pago em dinheiro', $landlord);
+        app(PaymentSync::class)->syncProviderPayment($paymentId);
     }
 
     /**

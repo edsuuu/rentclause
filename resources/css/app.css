@@ -1286,6 +1286,121 @@
         gap: 1rem;
     }
 
+    /* Vistoria: um cômodo por faixa, a entrada e a saída sempre lado a lado, até no celular */
+    .room {
+        display: grid;
+        gap: 1rem;
+        padding-top: 1rem;
+        border-top: 2px solid var(--color-ink);
+    }
+
+    .compare {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: clamp(0.75rem, 2vw, 2rem);
+    }
+
+    .compare > * {
+        align-content: start;
+    }
+
+    .compare > * + * {
+        padding-left: clamp(0.75rem, 2vw, 2rem);
+        border-left: 1px solid var(--color-rule);
+    }
+
+    .compare h4 {
+        font-weight: 700;
+    }
+
+    .compare .button {
+        padding-inline: 0.5rem;
+    }
+
+    .shots {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+        gap: 0.75rem;
+    }
+
+    .shots li {
+        display: grid;
+        align-content: start;
+        gap: 0.5rem;
+    }
+
+    .shots a,
+    .message a {
+        display: block;
+    }
+
+    .shots img {
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        height: auto;
+        border-radius: 2px;
+        object-fit: cover;
+    }
+
+    .facts-wide > div {
+        grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+        align-items: center;
+    }
+
+    /* Conversa do chamado */
+    .thread {
+        display: grid;
+        gap: 1rem;
+    }
+
+    .message {
+        display: grid;
+        gap: 0.5rem;
+        width: min(100%, 42rem);
+        padding: 0.9rem 1.1rem;
+        border-left: 5px solid var(--color-rule);
+        background: var(--color-paper);
+        overflow-wrap: anywhere;
+    }
+
+    .message-mine {
+        justify-self: end;
+        border-left: 0;
+        border-right: 5px solid var(--color-bottle);
+    }
+
+    .message-change {
+        padding-block: 0.4rem;
+        border-color: var(--color-brass);
+        background: transparent;
+    }
+
+    .message-text {
+        white-space: pre-line;
+    }
+
+    .message img {
+        width: auto;
+        max-width: 100%;
+        height: auto;
+        max-height: 24rem;
+        border-radius: 2px;
+    }
+
+    .checks {
+        display: grid;
+        gap: 0.25rem;
+        min-width: 0;
+    }
+
+    .checks legend {
+        font-weight: 600;
+    }
+
+    .sheet > .checks {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    }
+
     /* Vazio: um gancho sem chave */
     .empty {
         display: grid;

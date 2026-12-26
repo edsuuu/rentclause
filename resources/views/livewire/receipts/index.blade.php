@@ -9,7 +9,7 @@
                 <li class="slip" wire:key="receipt-{{ $row['id'] }}">
                     <a href="{{ route('receipts.pdf', $row['id']) }}">Recibo {{ $row['number'] }}, {{ $row['competence'] }}</a>
                     <span class="slip-amount">{{ $row['amount'] }}</span>
-                    <span class="soft">{{ $row['property'] }}, emitido em {{ $row['issued_at'] }}</span>
+                    <span class="soft">{{ $row['property'] }}, emitido em {{ $row['issued_at'] }}{{ is_null($row['refunded']) ? '' : ', com '.$row['refunded'].' devolvidos' }}</span>
                 </li>
             @endforeach
         </ul>

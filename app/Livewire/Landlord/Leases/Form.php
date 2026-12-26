@@ -8,6 +8,7 @@ use App\Domain\AdjustmentIndex;
 use App\Domain\BillingMode;
 use App\Domain\GuaranteeType;
 use App\Domain\LeaseRuleViolation;
+use App\Domain\ManagerPermission;
 use App\Domain\Money;
 use App\Domain\Percent;
 use App\Exceptions\InvitationException;
@@ -132,7 +133,7 @@ final class Form extends Component
         $this->tenantEmail = mb_strtolower(mb_trim($this->tenantEmail));
         $this->validate();
 
-        $property = Property::query()->where('landlord_id', Auth::id())->findOrFail((int) $this->propertyId);
+        $property = Property::query()->whereIn('landlord_id', $this->landlordIds())->findOrFail((int) $this->propertyId);
         $tenant = User::query()->where('email', $this->tenantEmail)->whereNotNull('email_verified_at')->first();
         if (is_null($this->leaseId) && (is_null($tenant) || ! is_null($this->invitationId))) {
             $this->saveInvitation($inviteTenant, $property);
@@ -180,7 +181,7 @@ final class Form extends Component
 
     private function invitation(int $id): Invitation
     {
-        return Invitation::query()->forTenant()->where('landlord_id', Auth::id())->findOrFail($id);
+        return Invitation::query()->forTenant()->whereIn('landlord_id', $this->landlordIds())->findOrFail($id);
     }
 
     /**
@@ -189,7 +190,7 @@ final class Form extends Component
     protected function rules(): array
     {
         return [
-            'propertyId' => ['required', 'integer', Rule::exists('properties', 'id')->where('landlord_id', Auth::id())],
+            'propertyId' => ['required', 'integer', Rule::exists('properties', 'id')->whereIn('landlord_id', $this->landlordIds())],
             'tenantEmail' => ['required', 'string', 'email', 'max:255'],
             'startsOn' => [
                 'required', 'date_format:Y-m-d',
@@ -239,7 +240,18 @@ final class Form extends Component
 
     private function draft(): Lease
     {
-        return Lease::query()->where('landlord_id', Auth::id())->findOrFail($this->leaseId);
+        return Lease::query()->whereIn('landlord_id', $this->landlordIds())->findOrFail($this->leaseId);
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function landlordIds(): array
+    {
+        /** @var User $user */
+        $user = Auth::user();
+
+        return $user->landlordIdsFor(ManagerPermission::Leases);
     }
 
     public function render(): View
@@ -247,7 +259,7 @@ final class Form extends Component
         return view('livewire.landlord.leases.form', [
             'isEditing' => ! is_null($this->leaseId),
             'isInviting' => ! is_null($this->invitationId),
-            'properties' => Property::query()->where('landlord_id', Auth::id())->orderBy('name')->pluck('name', 'id')->all(),
+            'properties' => Property::query()->whereIn('landlord_id', $this->landlordIds())->orderBy('name')->pluck('name', 'id')->all(),
             'guarantees' => array_map(fn (GuaranteeType $type): array => ['value' => $type->value, 'label' => $type->label()], GuaranteeType::cases()),
             'indexes' => array_map(fn (AdjustmentIndex $index): array => ['value' => $index->value, 'label' => $index->label()], AdjustmentIndex::cases()),
             'billingModes' => array_map(fn (BillingMode $mode): array => ['value' => $mode->value, 'label' => $mode->label()], BillingMode::cases()),

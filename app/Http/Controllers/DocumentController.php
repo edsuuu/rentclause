@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\DocumentKind;
 use App\Models\Document;
 use App\Models\Receipt;
+use App\Models\User;
+use App\Services\Access\RecordAccess;
 use App\Services\Documents\DocumentStore;
 use App\Services\Documents\ReceiptPdf;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\Response;
 use JsonException;
 
@@ -16,8 +20,11 @@ use JsonException;
  */
 final class DocumentController
 {
-    public function show(Document $document, DocumentStore $documentStore): Response
+    public function __construct(private readonly RecordAccess $recordAccess) {}
+
+    public function show(#[CurrentUser] User $user, Document $document, DocumentStore $documentStore): Response
     {
+        $this->recordAccess->add($user, DocumentKind::Document, $document->id);
         $name = match ($document->kind) {
             'addendum' => 'aditivo',
             'adjustment' => 'reajuste',
@@ -31,8 +38,10 @@ final class DocumentController
     /**
      * @throws JsonException
      */
-    public function receipt(Receipt $receipt, ReceiptPdf $receiptPdf): Response
+    public function receipt(#[CurrentUser] User $user, Receipt $receipt, ReceiptPdf $receiptPdf): Response
     {
+        $this->recordAccess->add($user, DocumentKind::Receipt, $receipt->id);
+
         return $this->pdf($receiptPdf->render($receipt), "recibo-{$receipt->number}.pdf");
     }
 

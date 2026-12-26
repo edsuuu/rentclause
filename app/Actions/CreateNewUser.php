@@ -6,7 +6,9 @@ namespace App\Actions;
 
 use App\Domain\Cpf;
 use App\Models\User;
+use App\Services\Privacy\RecordConsent;
 use Closure;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -15,6 +17,8 @@ use Laravel\Fortify\Contracts\CreatesNewUsers;
 
 final class CreateNewUser implements CreatesNewUsers
 {
+    public function __construct(private readonly RecordConsent $recordConsent) {}
+
     /**
      * @param  array<string, mixed>  $input
      *
@@ -38,13 +42,19 @@ final class CreateNewUser implements CreatesNewUsers
             ],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')],
             'password' => ['required', 'string', 'confirmed', Password::min(10)],
-        ])->validate();
+            'privacy' => ['accepted'],
+        ], ['privacy.accepted' => 'Marque que leu o aviso de privacidade.'])->validate();
 
-        return User::query()->create([
-            'name' => mb_trim($data['name']),
-            'cpf' => $data['cpf'],
-            'email' => $data['email'],
-            'password' => $data['password'],
-        ]);
+        return DB::transaction(function () use ($data): User {
+            $user = User::query()->create([
+                'name' => mb_trim($data['name']),
+                'cpf' => $data['cpf'],
+                'email' => $data['email'],
+                'password' => $data['password'],
+            ]);
+            $this->recordConsent->accept($user);
+
+            return $user;
+        }, 3);
     }
 }

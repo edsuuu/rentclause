@@ -5,16 +5,21 @@ declare(strict_types=1);
 namespace App\Livewire\Landlord;
 
 use App\Domain\ChargeStatus;
-use App\Domain\Competence;
 use App\Domain\InvitationStatus;
 use App\Domain\LeaseStatus;
+use App\Domain\MaintenanceStatus;
+use App\Domain\ManagerPermission;
 use App\Domain\Money;
 use App\Domain\SettlementStatus;
 use App\Models\Charge;
 use App\Models\Invitation;
 use App\Models\Lease;
+use App\Models\MaintenanceRequest;
 use App\Models\Payment;
+use App\Models\PropertyManager;
 use App\Models\User;
+use App\Services\Billing\AmountDue;
+use App\Services\Billing\MonthSummary;
 use App\Services\Documents\ContractPdf;
 use App\Support\BusinessClock;
 use App\Support\LeaseTimeline;
@@ -37,8 +42,10 @@ final class Dashboard extends Component
      */
     public function mount(): void
     {
-        $this->leaseId = $this->nextCharge()->lease_id
-            ?? $this->user()->landlordLeases()->where('status', LeaseStatus::Active)->max('id');
+        $leases = $this->leasesQuery();
+        $nextLeaseId = $this->nextCharge()?->lease_id;
+        $this->leaseId = $leases->clone()->whereKey($nextLeaseId)->value('id')
+            ?? $leases->where('status', LeaseStatus::Active)->max('id');
     }
 
     private function nextCharge(): ?Charge
@@ -51,7 +58,15 @@ final class Dashboard extends Component
      */
     private function chargesQuery(): Builder
     {
-        return Charge::query()->whereHas('lease', fn (Builder $leases) => $leases->where('landlord_id', Auth::id()));
+        return Charge::query()->managedBy($this->user());
+    }
+
+    /**
+     * @return Builder<Lease>
+     */
+    private function leasesQuery(): Builder
+    {
+        return Lease::query()->managedBy($this->user(), ManagerPermission::Leases);
     }
 
     private function user(): User
@@ -63,52 +78,21 @@ final class Dashboard extends Component
     }
 
     /**
-     * O que vence no mês corrente, e o atraso de qualquer mês.
-     *
-     * @return array<string, string|bool>
-     */
-    private function month(): array
-    {
-        $today = BusinessClock::today();
-        $byStatus = $this->chargesQuery()
-            ->whereBetween('due_on', [$today->startOfMonth()->toDateString(), $today->endOfMonth()->toDateString()])
-            ->whereIn('status', [ChargeStatus::Open, ChargeStatus::Paid])
-            ->groupBy('status')
-            ->selectRaw('status, sum(total_cents) as sum_cents')
-            ->toBase()
-            ->pluck('sum_cents', 'status');
-        $overdueCents = (int) $this->chargesQuery()
-            ->where('status', ChargeStatus::Open)
-            ->where('due_on', '<', $today->toDateString())
-            ->sum('total_cents');
-        $paidCents = (int) ($byStatus[ChargeStatus::Paid->value] ?? 0);
-        $openCents = (int) ($byStatus[ChargeStatus::Open->value] ?? 0);
-
-        return [
-            'label' => Competence::fromDate($today)->label(),
-            'expected' => Money::format($paidCents + $openCents),
-            'paid' => Money::format($paidCents),
-            'open' => Money::format($openCents),
-            'overdue' => Money::format($overdueCents),
-            'hasOverdue' => $overdueCents > 0,
-        ];
-    }
-
-    /**
      * @return array<string, mixed>|null
      *
      * @throws JsonException
      */
     private function lease(ContractPdf $contractPdf): ?array
     {
-        $lease = is_null($this->leaseId) ? null : $this->user()->landlordLeases()->with(['property.cover', 'tenant'])->find($this->leaseId);
+        $lease = is_null($this->leaseId) ? null : $this->leasesQuery()->with(['property.cover', 'tenant'])->find($this->leaseId);
         if (is_null($lease)) {
             return null;
         }
 
         $version = $lease->latestVersion()->firstOrFail();
         $contract = $version->contract();
-        $lastPayment = Payment::query()
+        $showsMoney = $this->user()->actsFor($lease->landlord_id, ManagerPermission::Finances);
+        $lastPayment = ! $showsMoney ? null : Payment::query()
             ->whereRelation('charge', 'lease_id', $lease->id)
             ->with('charge')
             ->orderByDesc('paid_at')
@@ -119,7 +103,7 @@ final class Dashboard extends Component
             'id' => $lease->id,
             'property' => $lease->property?->name,
             'address' => $lease->property?->address(),
-            'photoUrl' => is_null($lease->property?->cover) ? null : route('landlord.properties.photo', [$lease->property_id, $lease->property->cover->id]),
+            'photoUrl' => is_null($lease->property?->cover) || $lease->landlord_id !== Auth::id() ? null : route('landlord.properties.photo', [$lease->property_id, $lease->property->cover->id]),
             'tenant' => $lease->tenant?->name,
             'status' => $lease->statusLabel(),
             'startsOn' => $lease->starts_on->format('d/m/Y'),
@@ -130,20 +114,39 @@ final class Dashboard extends Component
             'guarantee' => $lease->guarantee_type->label(),
             'hash' => mb_substr((string) $version->content_sha256, 0, 16),
             'signatures' => $contractPdf->trail($version),
-            'years' => LeaseTimeline::years($lease),
+            'showsMoney' => $showsMoney,
+            'years' => $showsMoney ? LeaseTimeline::years($lease) : [],
             'lastPayment' => is_null($lastPayment) ? null : $lastPayment->charge?->competenceLabel().', em '.$lastPayment->paid_at->setTimezone(BusinessClock::TIMEZONE)->format('d/m/Y \à\s H:i'),
         ];
     }
 
     /**
-     * Contrato e convite que não andam sem alguém fazer algo.
+     * Convite, chamado e contrato que não andam sem alguém fazer algo.
      *
      * @return array<int, array{url: string, title: string, detail: string}>
      */
     private function tasks(): array
     {
         $tasks = [];
-        $invitations = Invitation::query()->open()->forTenant()->where('landlord_id', Auth::id())->with('property')->latest('id')->limit(self::LISTED_TASKS)->get();
+        foreach (PropertyManager::query()->offeredTo($this->user())->with('landlord')->get() as $management) {
+            $tasks[] = [
+                'url' => route('landlord.managers'),
+                'title' => (string) $management->landlord?->name,
+                'detail' => 'Convidou você para administrar os imóveis: responda ao convite',
+            ];
+        }
+
+        $requests = MaintenanceRequest::query()->managedBy($this->user())->where('status', '!=', MaintenanceStatus::Resolved)
+            ->with('lease.property')->latest('id')->limit(self::LISTED_TASKS)->get();
+        foreach ($requests as $request) {
+            $tasks[] = [
+                'url' => route('landlord.maintenance.show', $request),
+                'title' => $request->title,
+                'detail' => "Chamado {$request->status->inSentence()} em {$request->lease?->property?->name}",
+            ];
+        }
+
+        $invitations = Invitation::query()->open()->forTenant()->whereIn('landlord_id', $this->user()->landlordIdsFor(ManagerPermission::Leases))->with('property')->latest('id')->limit(self::LISTED_TASKS)->get();
         foreach ($invitations as $invitation) {
             $tasks[] = [
                 'url' => route('landlord.leases.index'),
@@ -152,7 +155,7 @@ final class Dashboard extends Component
             ];
         }
 
-        $leases = $this->user()->landlordLeases()
+        $leases = $this->leasesQuery()
             ->whereIn('status', [LeaseStatus::Draft, LeaseStatus::AwaitingSignature])
             ->with(['property', 'tenant'])->latest('id')->limit(self::LISTED_TASKS)->get();
         foreach ($leases as $lease) {
@@ -163,7 +166,7 @@ final class Dashboard extends Component
             ];
         }
 
-        $endings = $this->user()->landlordLeases()
+        $endings = $this->leasesQuery()
             ->where(fn (Builder $query) => $query
                 ->whereHas('openExitRequest')
                 ->orWhereRelation('settlement', 'status', '!=', SettlementStatus::Accepted))
@@ -184,7 +187,7 @@ final class Dashboard extends Component
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function charges(): array
+    private function charges(AmountDue $amountDue): array
     {
         return $this->chargesQuery()
             ->with(['lease.property', 'lease.tenant', 'payments.receipt'])
@@ -198,10 +201,10 @@ final class Dashboard extends Component
                 'tenant' => $charge->lease?->tenant?->name,
                 'competence' => $charge->competenceLabel(),
                 'due_on' => $charge->due_on->format('d/m/Y'),
-                'total' => Money::format($charge->total_cents),
+                'total' => Money::format($charge->status === ChargeStatus::Open ? $amountDue->on($charge)->totalCents() : $charge->total_cents),
                 'isPaid' => $charge->status === ChargeStatus::Paid,
-                'isCanceled' => $charge->status === ChargeStatus::Canceled,
                 'isOverdue' => $charge->isOverdue(),
+                'status' => $charge->statusLabel(),
                 'receipts' => $charge->payments->pluck('receipt')->filter()->map->only(['id', 'number'])->values()->all(),
             ])->all();
     }
@@ -209,22 +212,23 @@ final class Dashboard extends Component
     /**
      * @throws JsonException
      */
-    public function render(ContractPdf $contractPdf): View
+    public function render(ContractPdf $contractPdf, AmountDue $amountDue, MonthSummary $monthSummary): View
     {
-        $leases = $this->user()->landlordLeases()
+        $leases = $this->leasesQuery()
             ->whereIn('status', [LeaseStatus::Active, LeaseStatus::Ended])
             ->with(['property', 'tenant'])->latest('id')->get()
             ->mapWithKeys(fn (Lease $lease): array => [$lease->id => "{$lease->property?->name}, com {$lease->tenant?->name}"])
             ->all();
 
         return view('livewire.landlord.dashboard', [
-            'month' => $this->month(),
+            'month' => $monthSummary->for($this->user()),
             'leases' => $leases,
             'lease' => $this->lease($contractPdf),
             'tasks' => $this->tasks(),
-            'charges' => $this->charges(),
+            'charges' => $this->charges($amountDue),
             'listedCharges' => self::LISTED_CHARGES,
             'hasProperty' => $this->user()->properties()->exists(),
+            'isManager' => ! empty($this->user()->managerPermissions()),
             'isInvited' => $this->user()->isInvited(),
         ]);
     }
