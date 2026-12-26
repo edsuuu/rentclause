@@ -1558,7 +1558,7 @@
         color: var(--color-ink);
     }
 
-    .field input:read-only:not([type='checkbox']) {
+    .field .fixed-value {
         border-style: dashed;
         background: transparent;
     }

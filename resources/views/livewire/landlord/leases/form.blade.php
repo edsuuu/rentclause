@@ -15,7 +15,7 @@
                             <option value="{{ $id }}">{{ $name }}</option>
                         @endforeach
                     </x-ui.field>
-                    <x-ui.field name="tenantEmail" label="E-mail do locatário" type="email" wire:model="tenantEmail" maxlength="255" autocomplete="off" :readonly="$isEditing" :hint="$isEditing ? 'Para alugar a outra pessoa, crie um contrato novo.' : 'A pessoa recebe um convite neste e-mail. O nome e o CPF dela só aparecem para você depois que ela aceitar.'" wide required />
+                    <x-ui.field name="tenantEmail" label="E-mail do locatário" type="email" wire:model="tenantEmail" maxlength="255" autocomplete="off" :readonly="$isEditing" :class="$isEditing ? 'fixed-value' : ''" :hint="$isEditing ? 'Para alugar a outra pessoa, crie um contrato novo.' : 'A pessoa recebe um convite neste endereço. O nome e o CPF dela só aparecem para você depois que ela aceitar.'" wide required />
                 </div>
             </fieldset>
 

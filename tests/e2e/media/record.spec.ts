@@ -20,7 +20,9 @@ test('do contrato ao recibo, gravado', async ({ signIn }) => {
     const startedAt = Date.now();
 
     await Flow.draft(landlord, PROPERTY, 'locatario@example.com');
-    await Flow.invite(landlord, tenant, PROPERTY, 'locatario@example.com');
+    await Flow.openInvitation(landlord, tenant, 'locatario@example.com');
+    await tenant.waitForTimeout(2_000);
+    await Flow.acceptInvitation(landlord, tenant, PROPERTY);
     await Flow.send(landlord);
     await landlord.waitForTimeout(2_000);
     await Flow.sign(landlord);

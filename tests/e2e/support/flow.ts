@@ -19,9 +19,18 @@ export class Flow {
     }
 
     static async invite(landlord: Page, tenant: Page, property: string, tenantEmail: string): Promise<void> {
+        await Flow.openInvitation(landlord, tenant, tenantEmail);
+        await Flow.acceptInvitation(landlord, tenant, property);
+    }
+
+    static async openInvitation(landlord: Page, tenant: Page, tenantEmail: string): Promise<void> {
         await landlord.getByRole('button', { name: 'Enviar convite' }).click();
         await expect(landlord.getByTestId('invitation').filter({ hasText: tenantEmail })).toContainText('Convite enviado');
         await tenant.goto(Mailbox.lastInvitation(tenantEmail));
+        await expect(tenant.getByRole('heading', { name: 'Convite para alugar' })).toBeVisible();
+    }
+
+    static async acceptInvitation(landlord: Page, tenant: Page, property: string): Promise<void> {
         await tenant.getByRole('button', { name: 'Aceitar convite' }).click();
         await expect(tenant.getByText('Convite aceito e e-mail confirmado.')).toBeVisible();
         await Flow.openLease(landlord, property);
