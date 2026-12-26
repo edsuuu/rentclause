@@ -47,12 +47,12 @@ test('do contrato assinado ao recibo, com o locador e o locatário em dois naveg
     await expect(tenant.getByTestId('signature')).toHaveCount(2);
     await expectPdf(tenant, 'Abrir PDF assinado');
 
-    await landlord.getByRole('link', { name: 'Painel do locador' }).click();
+    await landlord.getByRole('link', { name: 'Painel', exact: true }).click();
     const charge = landlord.getByTestId('charge').filter({ hasText: PROPERTY });
     await expect(charge.getByTestId('charge-status')).toHaveText('Em aberto');
     await landlord.evaluate(() => document.documentElement.setAttribute('data-same-page', 'true'));
 
-    await tenant.getByRole('link', { name: 'Meu aluguel' }).click();
+    await tenant.getByRole('link', { name: 'Aluguel', exact: true }).click();
     await expect(tenant.getByTestId('total')).toHaveText('R$ 2.250,00');
     await expect(tenant.getByTestId('competence')).toHaveText('janeiro de 2027');
     await expect(tenant.getByTestId('due-on')).toHaveText('05/02/2027');

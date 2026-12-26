@@ -48,7 +48,7 @@ export default defineConfig({
         url: `http://127.0.0.1:${port}/up`,
         reuseExistingServer: false,
         gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
-        timeout: 60_000,
+        timeout: 180_000,
         stdout: 'ignore',
         stderr: 'pipe',
     },

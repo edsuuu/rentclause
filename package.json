@@ -10,6 +10,7 @@
         "record": "vite build && MEDIA=record playwright test record"
     },
     "devDependencies": {
+        "@axe-core/playwright": "4.14.1",
         "@playwright/test": "1.66.1",
         "@tailwindcss/vite": "4.3.5",
         "laravel-vite-plugin": "3.2.2",

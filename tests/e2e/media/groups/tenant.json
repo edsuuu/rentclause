@@ -1,0 +1,22 @@
+[
+    { "name": "convite", "path": "convite:convidada@example.com" },
+    { "name": "convite-de-outra-conta", "account": "vazia@example.com", "path": "convite:convidada@example.com", "status": 403 },
+    { "name": "convite-sem-validade", "path": "/convite/nenhum", "status": 410 },
+    { "name": "aluguel", "account": "moradora@example.com", "path": "/locatario" },
+    { "name": "aluguel-atrasado", "account": "atrasada@example.com", "path": "/locatario" },
+    { "name": "aluguel-pago", "account": "emdia@example.com", "path": "/locatario" },
+    { "name": "aluguel-vazio", "account": "vazia@example.com", "path": "/locatario" },
+    { "name": "aluguel-assinar", "account": "assinar@example.com", "path": "/locatario" },
+    { "name": "recibos", "account": "atrasada@example.com", "path": "/locatario/recibos" },
+    { "name": "recibos-vazio", "account": "vazia@example.com", "path": "/locatario/recibos" },
+    { "name": "contratos", "account": "atrasada@example.com", "path": "/locatario/contratos" },
+    { "name": "contratos-vazio", "account": "vazia@example.com", "path": "/locatario/contratos" },
+    { "name": "contrato", "account": "atrasada@example.com", "path": "/locatario/contratos", "open": "Abrir contrato" },
+    { "name": "contrato-assinar", "account": "assinar@example.com", "path": "/locatario/contratos", "open": "Ler e assinar" },
+    { "name": "historico", "account": "moradora@example.com", "path": "/locatario/cobrancas" },
+    { "name": "vistorias", "account": "moradora@example.com", "path": "/locatario/vistorias" },
+    { "name": "chamados", "account": "moradora@example.com", "path": "/locatario/chamados" },
+    { "name": "saida", "account": "moradora@example.com", "path": "/locatario/saida" },
+    { "name": "conta", "account": "moradora@example.com", "path": "/locatario/conta" },
+    { "name": "pagina-inexistente", "account": "moradora@example.com", "path": "/locatario/nada", "status": 404 }
+]
