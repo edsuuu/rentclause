@@ -40,14 +40,14 @@
             "@composer install",
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
             "@php -r \"file_exists('database/database.sqlite') || touch('database/database.sqlite');\"",
-            "@php -r \"exit(str_contains(file_get_contents('.env'), 'APP_KEY=base64:') ? 0 : 1);\" || @php artisan key:generate",
+            "@php -r \"exit(str_contains(file_get_contents('.env'), 'APP_KEY=base64:') ? 0 : 1);\" || php artisan key:generate",
             "@php artisan migrate --seed --force",
             "npm ci",
             "npm run build"
         ],
         "serve": [
             "Composer\\Config::disableProcessTimeout",
-            "cd public && @php -d upload_max_filesize=12M -d post_max_size=40M -d memory_limit=256M -S 127.0.0.1:4760 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
+            "cd public && php -d upload_max_filesize=12M -d post_max_size=40M -d memory_limit=256M -S 127.0.0.1:4760 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
         ],
         "check": [
             "Composer\\Config::disableProcessTimeout",

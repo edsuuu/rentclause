@@ -122,6 +122,11 @@ test('os fluxos do CI e os documentos só chamam scripts que existem', function 
     }
 });
 
+test('o Composer entende os próprios scripts', function (): void {
+    // Ele só troca @php e @composer no começo da linha. No meio, o comando chega cru ao terminal e falha.
+    expect(preg_match('/(&&|\|\||;) @/', repositoryFile('composer.json')))->toBe(0);
+});
+
 test('a página só é publicada quando alguém manda, e os dois passos são separados', function (): void {
     $pages = repositoryFile('.github/workflows/pages.yml');
     [$build, $deploy] = explode("\n  deploy:\n", $pages);
