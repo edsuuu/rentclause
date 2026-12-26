@@ -8,20 +8,20 @@ Os números 42 a 48 eram do aplicativo de celular, que saiu do projeto.
 
 | Prova | Comando | Resultado |
 |---|---|---|
-| Estilo, tipos e testes, em SQLite | `composer check` | Pint certo, Larastan `[OK] No errors`, `470 passed (5452 assertions)` |
+| Estilo, tipos e testes, em SQLite | `composer check` | Pint certo, Larastan `[OK] No errors`, `471 passed (5494 assertions)` |
 | Processos simultâneos, em SQLite | `composer race` | `12 passed (38 assertions)` |
-| A mesma suíte e a corrida em PostgreSQL 18 e MySQL 8.4 | jobs `databases` do CI | PostgreSQL: `470 passed (5385 assertions)` e `12 passed`. MySQL: `470 passed (5416 assertions)` e `12 passed` |
+| A mesma suíte e a corrida em PostgreSQL 18 e MySQL 8.4 | jobs `databases` do CI | PostgreSQL: `471 passed (5427 assertions)` e `12 passed`. MySQL: `471 passed (5458 assertions)` e `12 passed` |
 | Telas em Chromium, Firefox e WebKit | jobs `e2e` do CI | `140 passed` em cada motor. No Chromium, mais 105 testes de foto e a gravação do vídeo |
 | Instalação só pelo README | clone limpo, `composer setup`, `composer serve` | No commit `6d10327`, saída 0. Sete contas de exemplo entraram por `curl`, com resposta 200 |
 
-O CI é o fluxo `web`, corrida [51913979726](https://github.com/edsuuu/rentclause/actions/runs/51913979726), no commit `46dbe33`. Os nomes de teste abaixo se acham com `vendor/bin/pest --filter="<nome>"`, e os de navegador estão em `tests/e2e/`.
+O CI é o fluxo `web`, corrida [51919915103](https://github.com/edsuuu/rentclause/actions/runs/51919915103), no commit `02b46e3`. Os nomes de teste abaixo se acham com `vendor/bin/pest --filter="<nome>"`, e os de navegador estão em `tests/e2e/`.
 
 ## Fio principal
 
 | Nº | Resultado | Prova |
 |---|---|---|
 | 1 | Passou | Clone do GitHub em pasta temporária, só com os comandos do README. `composer setup` terminou com saída 0, e as contas de exemplo entraram por `curl`. A primeira tentativa falhou e pegou um defeito: veja [Defeitos](#defeitos-achados-nesta-etapa) |
-| 2 | Passou | `thread.spec.ts`, "do contrato assinado ao recibo, com o locador e o locatário em dois navegadores", nos três motores. O painel consulta a cada 5 segundos, e o teste confere que a página é a mesma. Vídeo de 28 segundos em `site/media/thread.mp4`, e quadros dele em `docs/evidence/thread/` |
+| 2 | Passou | `thread.spec.ts`, "do contrato assinado ao recibo, com o locador e o locatário em dois navegadores", nos três motores. O painel consulta a cada 5 segundos, e o teste confere que a página é a mesma. O caminho começa pelo convite aceito. Vídeo de 31 segundos em `site/media/thread.mp4`, e quadros dele em `docs/evidence/thread/` |
 | 3 | Passou | `journey.spec.ts`, nos três motores, e `tests/Feature/Journey`, nos três bancos: R$ 1.893,16 com dez dias de atraso, R$ 1.939,36 depois do reajuste, R$ 3.196,11 de multa de saída |
 
 ## Imóvel, convite e administrador
@@ -29,7 +29,7 @@ O CI é o fluxo `web`, corrida [51913979726](https://github.com/edsuuu/rentclaus
 | Nº | Resultado | Prova |
 |---|---|---|
 | 4 | Passou | `PropertiesTest`: "a foto é regravada em JPEG", "foto falsa, de 20 MB e SVG são recusadas". No navegador, "arquivo que não é foto é recusado, mesmo com nome de foto" |
-| 5 | Passou | `InvitationsTest`: vencido, usado, cancelado, de outro e-mail e no último minuto dos sete dias. No navegador, "o link do convite não chega ao locador em nenhuma resposta" lê todo o tráfego do locador |
+| 5 | Passou | `InvitationsTest`: vencido, usado, cancelado, de outro e-mail e no último minuto dos sete dias. No navegador, "o link do convite não chega ao locador em nenhuma resposta" lê todo o tráfego do locador. "com ou sem conta naquele e-mail, o locador recebe a mesma resposta, sem nome nem CPF antes do aceite" e "o rascunho não troca de locatário, tenha ou não conta o outro e-mail" falham com o código antigo |
 | 6 | Passou | `ManagersTest` e `AccessMatrixTest`. No navegador, "o locador convida, a pessoa aceita, vê só o que pode e perde o acesso" |
 
 ## Contrato
@@ -118,6 +118,9 @@ O CI é o fluxo `web`, corrida [51913979726](https://github.com/edsuuu/rentclaus
 | Trocar de e-mail a cada tentativa escapava do limite de login | Limite também por IP |
 | Endereço forjado no pedido virava link no e-mail de senha | Em produção, só o endereço configurado é aceito |
 | Atrás de um proxy, a assinatura gravaria o IP do proxy | `TRUSTED_PROXIES` |
+| Quem soubesse o e-mail de alguém com conta lia o nome e o CPF dela num rascunho, sem aceite | Todo locatário entra por convite, e o rascunho só nasce no aceite |
+| Na vistoria de saída, a foto da entrada saía menor que a da saída | Colunas iguais. O teste mede as duas em quatro larguras |
+| Em Conta, a 320 px, o e-mail quebrava no meio da palavra | Toda ficha de dados empilha em tela estreita |
 | Em Vistorias, a 320 px, o botão virava uma letra por linha | Rótulo em cima e valor embaixo em tela estreita |
 | No painel, a 320 px, a dobra do papel cobria o fim da primeira linha | A linha quebra antes da dobra |
 | Em PostgreSQL e MySQL, o teste dos exemplos da API comparava o número do registro | O teste ignora o número. A API não mudou |
