@@ -87,7 +87,9 @@ export class ScreenMatrix {
             const controls = [...document.querySelectorAll<HTMLElement>('a[href], button, input:not([type="hidden"]), select, textarea, summary')]
                 .filter((control) => control.checkVisibility({ visibilityProperty: true }) && !(control as HTMLButtonElement).disabled);
             controls.forEach((control) => control.setAttribute('data-unreached', ''));
-            (document.activeElement as HTMLElement | null)?.blur();
+            document.body.tabIndex = -1;
+            document.body.focus();
+            document.body.removeAttribute('tabindex');
             window.scrollTo(0, 0);
 
             return controls.length;

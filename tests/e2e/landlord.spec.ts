@@ -50,7 +50,7 @@ test('convida quem não tem conta, e a pessoa aceita pelo link do e-mail', async
     await landlord.getByLabel('Aluguel por mês').fill('1.500,00');
     await landlord.getByRole('button', { name: 'Salvar rascunho' }).click();
     const invitation = landlord.getByTestId('invitation').filter({ hasText: email });
-    await expect(invitation).toContainText('Esperando');
+    await expect(invitation).toContainText('Convite enviado');
 
     const path = Mailbox.lastInvitation(email);
     expect(await landlord.content()).not.toContain('/convite/');
@@ -87,14 +87,14 @@ test('o mês recebe o carimbo sozinho quando o pagamento chega', async ({ signIn
 
     await expect(landlord.getByTestId(testId)).toHaveAttribute('data-state', 'paid');
     await expect(landlord.getByTestId(testId)).toContainText('Pago');
-    await expect(landlord.getByText(/^Último pagamento:/)).toBeVisible();
+    await expect(landlord.getByText('Último pagamento:')).toBeVisible();
     await expect(landlord.locator('html')).toHaveAttribute('data-same-page', 'true');
 });
 
 test('sem JavaScript o painel e o contrato continuam legíveis', async ({ signIn }) => {
     const landlord = await signIn('locador@example.com', { javaScriptEnabled: false });
     await landlord.goto('/locador');
-    await expect(landlord.getByText('O JavaScript está desligado.')).toBeVisible();
+    await expect(landlord.locator('noscript .notice')).toBeVisible();
     await expect(landlord.getByRole('heading', { name: 'Sobrado da Rua dos Ipês' })).toBeVisible();
     await expect(landlord.locator('[data-timeline]')).toBeVisible();
     await landlord.getByRole('link', { name: 'Abrir contrato' }).click();

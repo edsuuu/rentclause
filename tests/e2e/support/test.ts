@@ -4,6 +4,8 @@ import { type Screen, Screens } from './screens';
 
 export const PASSWORD = 'senha de teste';
 
+const sessions = new Map<string, Awaited<ReturnType<BrowserContext['storageState']>>>();
+
 type Fixtures = {
     visit: (options?: BrowserContextOptions, expectedStatus?: number) => Promise<Page>;
     signIn: (email: string, options?: BrowserContextOptions, expectedStatus?: number) => Promise<Page>;
@@ -28,12 +30,16 @@ export const test = base.extend<Fixtures>({
     },
     signIn: async ({ visit }, use) => {
         await use(async (email, options, expectedStatus) => {
-            const page = await visit(options, expectedStatus);
-            await page.goto('/entrar');
-            await page.getByLabel('E-mail').fill(email);
-            await page.getByLabel('Senha').fill(PASSWORD);
-            await page.getByRole('button', { name: 'Entrar' }).click();
+            const session = sessions.get(email);
+            const page = await visit({ ...options, storageState: session }, expectedStatus);
+            await page.goto(session === undefined ? '/entrar' : '/');
+            if (session === undefined) {
+                await page.getByLabel('E-mail').fill(email);
+                await page.getByLabel('Senha').fill(PASSWORD);
+                await page.getByRole('button', { name: 'Entrar' }).click();
+            }
             await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible();
+            sessions.set(email, await page.context().storageState());
 
             return page;
         });
