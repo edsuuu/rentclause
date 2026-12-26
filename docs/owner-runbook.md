@@ -2,17 +2,7 @@
 
 Cada item depende da sua conta ou da sua decisão.
 
-## 1. Conferir se o repositório devia estar público
-
-O plano era mantê-lo privado por enquanto. Em 26/12/2026, na validação final, o GitHub respondeu que ele **já está público**. Esta etapa não mudou a visibilidade. Se não foi você, ou se era cedo, volte atrás em **Settings, General, Change repository visibility**.
-
-```sh
-gh repo view edsuuu/rentclause --json visibility
-```
-
-Público, o GitHub Actions não gasta minutos do seu plano. Privado, cada envio para `work/web` soma cerca de 40 minutos: envie várias mudanças juntas. Se os jobs forem recusados por cobrança, veja **Settings, Billing and plans** da sua conta.
-
-## 2. Refazer o vídeo da página, quando a tela mudar
+## 1. Refazer o vídeo da página, quando a tela mudar
 
 O job do Chromium grava os dois navegadores fazendo o critério principal. Baixe e junte lado a lado:
 
@@ -26,9 +16,9 @@ ffmpeg -i landlord.webm -i tenant.webm \
 
 Assista inteiro antes de publicar. Se um vídeo estiver adiantado, corte o começo dele com `-ss 1` antes do `-i`.
 
-## 3. Arrumar o repositório público
+## 2. Juntar na `main`
 
-O histórico foi conferido: sem chave, sem e-mail pessoal e sem caminho do seu computador. Falta:
+O repositório é público por decisão do dono, de 26/12/2026. O histórico foi conferido: sem chave, sem e-mail pessoal e sem caminho do seu computador. Falta:
 
 1. Repita a conferência depois de cada leva de commits:
 
@@ -40,7 +30,7 @@ O histórico foi conferido: sem chave, sem e-mail pessoal e sem caminho do seu c
 2. Junte `work/web` na `main`, que é o que as pessoas vão ver e clonar.
 3. Ligue **Settings, Advanced Security, Private vulnerability reporting**. `SECURITY.md` conta com isso.
 
-## 4. Publicar a página
+## 3. Publicar a página
 
 `.github/workflows/pages.yml` está pronto e nunca rodou. Ele só roda se você mandar.
 
@@ -51,7 +41,7 @@ O histórico foi conferido: sem chave, sem e-mail pessoal e sem caminho do seu c
    gh workflow run pages.yml -R edsuuu/rentclause
    ```
 
-## 5. Testar o Asaas de verdade
+## 4. Testar o Asaas de verdade
 
 A integração nunca falou com o Asaas. Comece pelo ambiente de testes dele, que não movimenta dinheiro.
 
@@ -61,7 +51,7 @@ A integração nunca falou com o Asaas. Comece pelo ambiente de testes dele, que
 4. O aviso de pagamento precisa de um endereço que o Asaas alcance. No seu computador ele não chega: use `php artisan payments:reconcile`.
 5. Confira estes casos, e anote o resultado em [validacao.md](validacao.md): Pix pago, boleto pago, duas aberturas da mesma cobrança, parte do valor, baixa manual com o Pix ainda aberto, e devolução.
 
-## 6. Pôr num servidor
+## 5. Pôr num servidor
 
 | Ajuste | Por quê |
 |---|---|
@@ -83,7 +73,7 @@ O agendador precisa de uma linha no cron:
 
 Faça cópia do banco, da pasta de documentos (`DOCUMENTS_PATH`) e da `APP_KEY`. Sem a `APP_KEY`, a chave do Asaas de cada locador não abre mais. De tempos em tempos, volte a cópia em outro lugar e rode `php artisan contracts:verify`.
 
-## 7. Mostrar a um advogado
+## 6. Mostrar a um advogado
 
 - O modelo de contrato, em `resources/views/contracts/`.
 - O aviso de privacidade, em `/privacidade`, e o prazo de guarda de cinco anos.

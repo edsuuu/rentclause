@@ -19,7 +19,7 @@ Resultado esperado: os critérios de `docs/objetivo.md` com comando e saída em 
 ## Regras globais
 
 - Instalação, build e suíte de testes rodam um por vez. Durante a tarefa, rode só os testes do que mudou; a prova inteira, uma vez no fim.
-- Nenhum navegador nesta máquina: nem Playwright, nem Chrome sem janela. Teste de tela, foto e vídeo rodam em `.github/workflows/web.yml`, a cada envio para `work/web`, um motor por job, com as imagens como artefato. Repositório privado tem minutos contados: junte mudanças antes de enviar.
+- Nenhum navegador nesta máquina: nem Playwright, nem Chrome sem janela. Teste de tela, foto e vídeo rodam em `.github/workflows/web.yml`, a cada envio para `work/web`, um motor por job, com as imagens como artefato.
 - Envio só da `work/web`, sem force, depois de conferir `git remote -v` e `git branch --show-current`. Ninguém envia a `main`, abre PR, junta ou publica.
 - Ferramenta do projeto é PHP (teste do Pest ou comando do Artisan). TypeScript só no Playwright, inclusive fotos e vídeo (`tests/e2e/media/`). Nada de script solto em Node, Python ou shell.
 - Portas, só em `127.0.0.1`: 4760 servidor de desenvolvimento; 4761 servidor do teste de navegador (`E2E_PORT`); 4763 servidor substituto do Asaas; 4766 `site/`. Quem sobe processo encerra pelo PID, em `finally` ou `trap`, mesmo quando o teste falha, e confere no fim.

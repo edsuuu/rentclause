@@ -55,3 +55,17 @@ O dono cortou os aplicativos de Android e iOS. O que falta do plano foi redividi
 | Foto de vistoria repetida | `client_uuid` única; nada | Nada: a chave existia para a fila do aplicativo sem internet. Na web, o botão trava enquanto envia |
 | Contraste | Conferir a olho; `@axe-core/playwright` | `@axe-core/playwright`, em versão exata, só no teste. É a única dependência nova |
 | Alvo de toque | 24 px do critério 39; 44 px | 44 px em toda tela, 48 px na área do locatário |
+
+## Revisão do código (26/12/2026)
+
+| Decisão | Opções | Escolha e motivo |
+|---|---|---|
+| Visibilidade do repositório | Privado por enquanto; público | Público, autorizado pelo dono em 26/12/2026 |
+| Assinar o texto que a pessoa leu | Conferir o número da versão; conferir o hash | O hash. A tela do contrato guarda o do texto mostrado, travado, e `SignVersion` recusa se a versão enviada é outra. Vale para contrato e aditivo |
+| Quando avisar que o texto mudou | Só na recusa da assinatura; em qualquer resposta da tela | Em qualquer uma. Senha errada também redesenha a página com o texto novo, e o segundo clique assinaria sem a pessoa perceber. O aceite se desmarca |
+| Enviar, cancelar, recusar e concluir o contrato | Um parâmetro em cada serviço; uma conferência na tela | Uma conferência na tela, em `shownVersion()`. `LockVersion` já grava só se o rascunho é o que recebeu |
+| Outros atos que reliam o conteúdo | Só o contrato; todos | O envio do acerto e o aviso de saída tinham o mesmo defeito e agora recusam. Vistoria e resposta ao acerto já conferiam. Reajuste: valor que muda empurra os 12 meses, e a lei recusa. Baixa, estorno e pagamento usam o valor digitado ou o do código. Aceitar convite não assina nada e não mostra valores. Aceitar a administração dá só o que o locador escolheu |
+| Assinar pela API | Pedir o hash no corpo; deixar como está | Deixar. O número da versão está no endereço, e versão enviada não muda de texto. A API está congelada |
+| Convidar de novo o mesmo e-mail | Reenviar sempre; reenviar se o link não está valendo | Só se venceu ou se o e-mail não saiu. Reenviar sempre mataria um link bom |
+| Devolver mês posterior às chaves | Reabrir a cobrança; cancelar | Cancelar quando não sobra dinheiro nela. Devolvida em parte, continua como estava, e o resto volta no acerto. Reabrir cobraria um mês que ninguém usou |
+| Fim do prazo e reajuste no painel | Aviso novo por e-mail; só no painel | No painel, 30 dias antes, com a conta de `QueueDeadlines`. O e-mail continua só para o reajuste |
