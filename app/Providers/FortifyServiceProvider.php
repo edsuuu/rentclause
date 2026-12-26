@@ -9,14 +9,12 @@ use App\Actions\ResetUserPassword;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
-use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Support\Responsable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse as FailedLinkContract;
 use Laravel\Fortify\Fortify;
@@ -56,11 +54,5 @@ final class FortifyServiceProvider extends ServiceProvider
             ->line('Alguém pediu para trocar a senha desta conta.')
             ->action('Escolher senha nova', route('password.reset', ['token' => $token, 'email' => $user->email]))
             ->line('O link vale por uma hora. Se não foi você, ignore esta mensagem: a senha continua a mesma.'));
-
-        RateLimiter::for('login', function (Request $request): Limit {
-            $email = is_string($request->input(Fortify::username())) ? mb_strtolower(mb_trim($request->input(Fortify::username()))) : '';
-
-            return Limit::perMinute(5)->by("{$email}|{$request->ip()}");
-        });
     }
 }

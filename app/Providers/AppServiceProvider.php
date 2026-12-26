@@ -58,10 +58,23 @@ final class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(60)->by($token instanceof PersonalAccessToken ? "token:{$token->id}" : "ip:{$request->ip()}");
         });
-        RateLimiter::for('api-login', function (Request $request): Limit {
-            $email = is_string($request->input('email')) ? mb_strtolower(mb_trim($request->input('email'))) : '';
+        RateLimiter::for('api-login', fn (Request $request): array => self::loginLimits($request));
+        RateLimiter::for('login', fn (Request $request): array => self::loginLimits($request));
+    }
 
-            return Limit::perMinute(5)->by("{$email}|{$request->ip()}");
-        });
+    /**
+     * Cinco por conta contra quem insiste numa senha, e trinta por endereço contra quem troca de conta a cada
+     * tentativa.
+     *
+     * @return array<int, Limit>
+     */
+    private static function loginLimits(Request $request): array
+    {
+        $email = is_string($request->input('email')) ? mb_strtolower(mb_trim($request->input('email'))) : '';
+
+        return [
+            Limit::perMinute(5)->by("{$email}|{$request->ip()}"),
+            Limit::perMinute(30)->by("login|{$request->ip()}"),
+        ];
     }
 }
