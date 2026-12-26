@@ -101,7 +101,7 @@ jobs:
         timeout-minutes: 8
       - run: npm run e2e -- --project=${{ matrix.engine }}
       - if: ${{ !cancelled() && matrix.engine == 'chromium' }}
-        run: npm run shots -- landlord tenant lease billing inspection maintenance account access --output=test-results/media
+        run: npm run shots -- landlord tenant lease billing inspection maintenance account access site --output=test-results/media
       # O critério principal nos dois navegadores, em test-results/recording.
       - if: ${{ !cancelled() && matrix.engine == 'chromium' }}
         run: npm run record -- --output=test-results/media

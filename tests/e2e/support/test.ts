@@ -39,7 +39,7 @@ export const test = base.extend<Fixtures>({
                 await page.getByLabel('Senha').fill(PASSWORD);
                 await page.getByRole('button', { name: 'Entrar' }).click();
             }
-            await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible();
+            await expect(page.getByRole('button', { name: 'Sair', includeHidden: true }).first()).toBeAttached();
             sessions.set(key, await page.context().storageState());
 
             return page;

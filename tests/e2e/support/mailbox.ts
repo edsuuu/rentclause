@@ -15,7 +15,8 @@ export class Mailbox {
     }
 
     static subjectsTo(email: string): string[] {
-        const messages = readFileSync(Mailbox.FILE, 'utf8').split(/^To: /m).filter((message) => message.startsWith(email));
+        // Aviso sai com o nome da pessoa antes do e-mail; convite, só com o e-mail.
+        const messages = readFileSync(Mailbox.FILE, 'utf8').split(/^To: /m).filter((message) => message.split('\n', 1)[0].includes(email));
 
         return messages.map((message) => message.match(/^Subject: (.*)$/m)?.[1] ?? '');
     }

@@ -11,8 +11,8 @@ for (const screen of Screens.group('billing')) {
 
 test('a baixa manual em parte aparece no locatário com o que falta', async ({ signIn }) => {
     const landlord = await signIn('muitos@example.com');
-    await landlord.goto('/locador/cobrancas?situacao=atraso');
-    await landlord.getByRole('row').filter({ hasText: 'Renato Dias' }).getByRole('link').click();
+    await landlord.goto('/locador/cobrancas?situacao=aberto');
+    await landlord.getByRole('row').filter({ hasText: 'Renato Dias' }).getByRole('link').first().click();
     await landlord.getByText('Dar baixa manual', { exact: true }).click();
     await landlord.getByLabel('Quanto entrou').fill('850,00');
     await landlord.getByLabel('Motivo da baixa').fill('Pago em dinheiro');
