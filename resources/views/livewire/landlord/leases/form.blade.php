@@ -51,7 +51,7 @@
                     @elseif ($guaranteeType === 'guarantor')
                         <p class="notice">Você convida o fiador pelo e-mail dele na próxima tela, com o rascunho pronto.</p>
                     @endif
-                    <x-ui.field name="billingMode" label="Quando o aluguel vence" wire:model="billingMode">
+                    <x-ui.field name="billingMode" label="Quando o aluguel vence" wire:model="billingMode" wide>
                         @foreach ($billingModes as $billingMode)
                             <option value="{{ $billingMode['value'] }}">{{ $billingMode['label'] }}</option>
                         @endforeach

@@ -28,7 +28,7 @@
                         @endforeach
                     </x-ui.field>
                     @if ($isMarried)
-                        <x-ui.field name="propertyRegime" label="Regime de bens" wire:model.live="propertyRegime" hint="Está na certidão de casamento." required>
+                        <x-ui.field name="propertyRegime" label="Regime de bens" wire:model.live="propertyRegime" hint="Está na certidão de casamento." wide required>
                             <option value="">Escolha</option>
                             @foreach ($regimes as $option)
                                 <option value="{{ $option->value }}">{{ $option->label() }}</option>

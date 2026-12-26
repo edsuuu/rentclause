@@ -1,9 +1,9 @@
 <form class="form" wire:submit="save" wire:confirm="Encerrar o contrato? Isso não se desfaz." wire:cloak>
     <p>{{ $property }}, com {{ $tenant }}. Nesse dia param as cobranças e os lembretes. O locatário não precisa entrar no sistema para você encerrar.</p>
+    <p class="notice">Sem as chaves, não encerre por aqui: a posse só volta com a ação de despejo. Se o imóvel for abandonado depois de a ação começar, o locador pode entrar nele (Lei 8.245/1991, art. 66).</p>
     <fieldset>
         <legend>Chaves e motivo</legend>
         <p class="hint">O prazo vai até {{ $endsOn }}. Durante o prazo, a lei não deixa o locador retomar o imóvel (Lei 8.245/1991, art. 4º).</p>
-        <p class="hint">Sem as chaves, não encerre por aqui: a posse só volta com a ação de despejo. Se o imóvel for abandonado depois de a ação começar, o locador pode entrar nele (art. 66).</p>
         <div class="fields">
             <x-ui.field name="keysReturnedOn" label="Dia da entrega das chaves" type="date" :max="$today" wire:model="keysReturnedOn" hint="Só depois que as chaves voltaram." required />
             <x-ui.field name="endReason" label="Por que acabou" wire:model.live="endReason" required>

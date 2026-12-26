@@ -1046,12 +1046,12 @@
     }
 
     @media (min-width: 64rem) {
-        .stack > section:not(.sheet) > .tasks {
+        .stack:not(.side) > section:not(.sheet) > .tasks {
             columns: 2;
             column-gap: 3rem;
         }
 
-        .stack > section:not(.sheet) > .tasks li {
+        .stack:not(.side) > section:not(.sheet) > .tasks li {
             break-inside: avoid;
         }
     }
@@ -1107,6 +1107,13 @@
         display: grid;
         gap: 2.5rem;
         align-items: start;
+    }
+
+    /* Depois de assinado, a situação e o que dá para fazer vêm antes do texto. O texto não tem nada que receba foco. */
+    @media (max-width: 63.99rem) {
+        .split-signed > .side {
+            order: -1;
+        }
     }
 
     @media (min-width: 64rem) {
@@ -1347,6 +1354,10 @@
 
     .form-end > .error {
         flex-basis: 100%;
+    }
+
+    .fields > .facts {
+        grid-column: 1 / -1;
     }
 
     @media (min-width: 48rem) {

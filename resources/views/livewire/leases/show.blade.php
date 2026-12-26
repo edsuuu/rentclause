@@ -1,4 +1,4 @@
-<div class="split split-lease">
+<div @class(['split', 'split-lease', 'split-signed' => ! is_null($version->document_id)])>
     <article @class(['sheet', 'sheet-lease', 'sheet-body', 'sheet-locked' => ! is_null($version->content_sha256)])>
         @include($template)
         @if (! is_null($version->content_sha256))
@@ -46,7 +46,7 @@
         @endif
 
         @if ($isWaitingForOthers)
-            <p class="notice" role="status">Você já assinou. Falta a outra parte.</p>
+            <p class="notice" role="status">Você já assinou. O contrato espera as outras assinaturas.</p>
         @endif
 
         @if (! is_null($version->document_id))

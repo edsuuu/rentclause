@@ -10,7 +10,7 @@
                 <legend>{{ $property }}</legend>
                 <p class="hint">Consulte a variação acumulada do {{ $index }} nos últimos 12 meses. O sistema não busca o índice: quem informa é você.</p>
                 <div class="fields">
-                    <dl class="facts field-wide">
+                    <dl class="facts">
                         <div><dt>Hoje</dt><dd>{{ $currentRent }} por mês</dd></div>
                         <div><dt>Desde</dt><dd>{{ $rentChangedOn }}</dd></div>
                         <div><dt>Pode mudar</dt><dd>A partir de {{ $allowedFrom }}</dd></div>

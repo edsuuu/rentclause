@@ -38,7 +38,7 @@ test('do contrato assinado ao recibo, com o locador e o locatário em dois naveg
     const hash = await landlord.getByTestId('content-hash').textContent();
     expect(hash).toMatch(/^[0-9a-f]{64}$/);
     await sign(landlord);
-    await expect(landlord.getByText('Você já assinou. Falta a outra parte.')).toBeVisible();
+    await expect(landlord.getByText('Você já assinou. O contrato espera as outras assinaturas.')).toBeVisible();
 
     await tenant.goto('/locatario');
     await tenant.getByRole('link', { name: `Ler e assinar: ${PROPERTY}` }).click();
