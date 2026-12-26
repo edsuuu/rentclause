@@ -6,6 +6,8 @@
     "license": "MIT",
     "require": {
         "php": "^8.4",
+        "ext-exif": "*",
+        "ext-gd": "*",
         "bacon/bacon-qr-code": "3.1.1",
         "dompdf/dompdf": "3.1.6",
         "laravel/fortify": "1.45.0",
@@ -42,6 +44,10 @@
             "@php artisan migrate --seed --force",
             "npm ci",
             "npm run build"
+        ],
+        "serve": [
+            "Composer\\Config::disableProcessTimeout",
+            "cd public && @php -d upload_max_filesize=12M -d post_max_size=40M -d memory_limit=256M -S 127.0.0.1:4760 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"
         ],
         "check": [
             "Composer\\Config::disableProcessTimeout",
