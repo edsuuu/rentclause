@@ -1,53 +1,102 @@
 # rentclause
 
-Aluguel do contrato ao recibo, para quem aluga direto: o locador cria o contrato, as duas partes assinam, a cobrança do mês nasce sozinha e o recibo sai quando o pagamento entra.
+Aluguel residencial do contrato ao recibo, para quem aluga direto. O locador monta o contrato, as duas partes assinam, a cobrança de cada mês nasce sozinha e o recibo sai quando o pagamento entra. Cada lado tem a sua área, no computador ou no celular, pelo navegador.
 
-Em construção. Hoje funciona o caminho principal, com imóveis e fotos, convite do locatário por e-mail e pagamento simulado, e a vida do contrato: fiador, aditivo, reajuste, pedido de saída, encerramento e acerto. O locador dá baixa, recebe em partes, estorna e cancela; as duas partes fazem a vistoria e conversam nos chamados; e um administrador ajuda com permissão limitada. Nada é cobrado de verdade.
+[English summary](README.en.md)
 
-## Rodar
+> **Leia antes de usar com um contrato de verdade**
+>
+> - **O pagamento é simulado.** Nada é cobrado. O simulador vem junto e roda no seu computador.
+> - **O Asaas nunca foi testado com uma conta real.** A integração só foi provada com respostas montadas a partir da documentação dele.
+> - **A assinatura é eletrônica simples.** Guarda a conta, o e-mail confirmado, a data, o IP, o aparelho e o hash do texto. Não confere documento de identidade e não usa certificado ICP-Brasil.
+> - **O modelo de contrato precisa da revisão de um advogado.**
 
-Precisa de PHP 8.4 com SQLite, GD e EXIF, Composer e Node 24.
+![Painel do locador: os totais do mês, a folha do contrato e a linha do tempo dos meses](site/media/painel.webp)
+
+## Instalar
+
+Você precisa de:
+
+- PHP 8.4 com as extensões `pdo_sqlite`, `gd`, `exif` e `mbstring`
+- [Composer](https://getcomposer.org/download/)
+- [Node](https://nodejs.org/) 24
+
+Não precisa instalar banco: os dados ficam num arquivo SQLite.
 
 ```sh
+git clone https://github.com/edsuuu/rentclause.git
+cd rentclause
 composer setup
 composer serve
 ```
 
-Entre em `http://127.0.0.1:4760` com `locador@example.com` ou `locatario@example.com`. Para ver contratos reajustados, encerrados e com fiador, entre com `locadora@example.com`, `inquilino@example.com` ou `fiador@example.com`. `administradora@example.com` cuida dos chamados e contratos do primeiro locador. A senha de todos está em `database/seeders/UserSeeder.php`. Os e-mails não saem: ficam em `storage/logs/mail.log`.
+`composer setup` baixa as dependências, cria o `.env` e o banco, põe os dados de exemplo e monta as telas. Pode rodar de novo sem perder nada. `composer serve` abre o sistema em <http://127.0.0.1:4760> e fica rodando até você apertar Ctrl+C.
 
-A cobrança de cada mês sai do agendador do Laravel (`php artisan schedule:work`) ou de `php artisan charges:generate`. Para ver outro mês, `php artisan clock:fix "2027-03-01 09:00"`; sem a data, volta ao relógio de verdade.
+## Usar pela primeira vez
 
-O agendador também manda os e-mails (`php artisan notices:send`) e relê no provedor o que ficou pela metade (`php artisan payments:reconcile`). Para ver a conciliação trabalhar, ponha `FAKE_NOTICES=dropped` no `.env`: o simulador paga e não avisa.
+Todas as contas de exemplo têm a senha `senha de teste`.
 
-## Receber de verdade
+| E-mail | O que ver |
+|---|---|
+| `locador@example.com` | Locador com um contrato em andamento e um imóvel livre |
+| `locatario@example.com` | Locatário ainda sem contrato |
+| `moradora@example.com` | Locatária com aluguel a pagar |
+| `locadora@example.com` e `inquilino@example.com` | Contrato reajustado, aditivo e acerto final |
+| `fiador@example.com` | Fiador com contrato para ler e assinar |
+| `administradora@example.com` | Quem ajuda o primeiro locador, com permissão limitada |
 
-`PAYMENT_PROVIDER=asaas` liga Pix e boleto pelo Asaas, na conta de cada locador. O locador liga a conta em Cobranças, Conta de recebimento: a chave fica cifrada, e o dinheiro vai direto para ele. **Isso ainda não foi testado com uma conta real.** O que foi conferido está em `docs/decisions/E2.md`.
+O caminho completo, em cinco minutos, com dois navegadores (ou uma janela normal e uma anônima):
 
-O agendador avisa ainda do reajuste, 30 dias antes, e do fim do prazo (`php artisan leases:deadlines`).
+1. Entre como `locador@example.com` num deles e como `locatario@example.com` no outro.
+2. No locador, clique em **Novo contrato**, escolha o imóvel livre, escreva `locatario@example.com` e o aluguel. Salve e clique em **Enviar para assinatura**. Assine repetindo a senha.
+3. No locatário, clique em **Ler e assinar**, confira e assine. O contrato fica ativo e a primeira cobrança nasce.
+4. Em **Aluguel**, o locatário abre o simulador de pagamento e paga.
+5. Olhe o painel do locador sem recarregar: o mês recebe o carimbo, e o recibo aparece nas duas áreas.
 
-## Conferir um contrato
+Nenhum e-mail sai do seu computador. Convites e avisos ficam em `storage/logs/mail.log`.
+
+## Ver outro mês
+
+O agendador do Laravel gera as cobranças e manda os avisos. No seu computador, deixe `php artisan schedule:work` rodando em outro terminal, ou chame cada tarefa:
+
+```sh
+php artisan clock:fix "2027-03-01 09:00"   # o sistema passa a achar que é este dia
+php artisan charges:generate               # gera as cobranças do mês
+php artisan notices:send                   # manda os avisos
+php artisan clock:fix                      # volta ao dia de verdade
+```
+
+Outras tarefas: `leases:deadlines` avisa de reajuste e fim de prazo, e `payments:reconcile` acha pagamento cujo aviso se perdeu. Para ver essa última trabalhar, ponha `FAKE_NOTICES=dropped` no `.env`: o simulador recebe e não avisa.
+
+## Conferir um contrato assinado
 
 ```sh
 php artisan contracts:verify 1
 ```
 
-Refaz o hash do texto, das assinaturas e do PDF guardado de cada versão, e acusa o que foi trocado. O artigo de lei de cada regra está em `docs/decisions/E3.md`.
+Refaz o hash do texto, das assinaturas e do PDF, e acusa o que foi trocado.
 
-## Conferir
+## Pôr na internet
 
-```sh
-composer check          # estilo, tipos e testes
-composer race           # processos simultâneos contra as chaves únicas
-npm run e2e             # caminho principal e todas as telas em Chromium, Firefox e WebKit
-npm run shots -- landlord tenant billing   # fotos das telas em test-results/shots
-```
-
-Os navegadores vêm de `npx playwright install`. Os dois últimos rodam no GitHub Actions a cada envio de `work/web`, que guarda as fotos por três dias.
+O que muda num servidor de verdade (endereço, banco, e-mail, cópia dos arquivos, agendador e o provedor de pagamento) está em [docs/owner-runbook.md](docs/owner-runbook.md). Leia antes: com `PAYMENT_PROVIDER=fake`, qualquer locatário dá o próprio aluguel como pago.
 
 ## Dados pessoais
 
-Cada pessoa baixa os próprios dados e apaga a conta em Conta. Apagar tira nome, CPF e e-mail; o contrato assinado e os recibos ficam por pelo menos cinco anos (`privacy.retention_years` em `config/rentclause.php`), e nada os apaga sozinho depois. Mudou o texto de `/privacidade`? Troque `privacy.text_version` para pedir outro aceite. Foto e documento só saem por rota com permissão, e cada abertura fica registrada.
+Cada pessoa baixa os próprios dados e apaga a conta em **Conta**. Apagar tira nome, CPF e e-mail. O contrato assinado e os recibos ficam por pelo menos cinco anos, e nada os apaga sozinho depois. Foto e documento só abrem para quem tem permissão, e cada abertura fica registrada.
 
-## O que a assinatura é, e o que não é
+## Mexer no código
 
-É uma assinatura eletrônica simples: guarda a conta, o e-mail confirmado, a data, o endereço IP, o aparelho e o hash do texto. Ela não confere documento de identidade e não usa certificado ICP-Brasil. O modelo de contrato precisa de revisão de um advogado antes do uso.
+```sh
+composer check   # estilo, tipos e testes
+composer race    # processos simultâneos contra as regras de unicidade
+npm run e2e      # todas as telas em Chromium, Firefox e WebKit, depois de "npx playwright install"
+```
+
+- [Como contribuir](CONTRIBUTING.md) e [por onde começar](docs/first-tasks.md)
+- [Arquitetura](docs/arquitetura.md), [decisões](docs/decisoes.md) e [API](docs/api.md)
+- [O que foi provado, e o que não foi](docs/validacao.md)
+- [Avisar de uma falha de segurança](SECURITY.md)
+
+## Licença
+
+[MIT](LICENSE). As partes de outras pessoas estão em [NOTICE](NOTICE).
