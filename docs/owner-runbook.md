@@ -16,24 +16,18 @@ ffmpeg -i landlord.webm -i tenant.webm \
 
 Assista inteiro antes de publicar. Se um vídeo estiver adiantado, corte o começo dele com `-ss 1` antes do `-i`.
 
-## 2. Juntar na `main`
+## 2. Conferir o histórico
 
-O repositório é público por decisão do dono, de 26/12/2026. O histórico foi conferido: sem chave, sem e-mail pessoal e sem caminho do seu computador. Falta:
+O repositório é público por decisão do dono, de 26/12/2026. O histórico foi conferido: sem chave, sem e-mail pessoal e sem caminho do seu computador. `work/web` já está na `main`, e o Pages e o relato privado de vulnerabilidade estão ligados. Repita a conferência depois de cada leva de commits:
 
-1. Repita a conferência depois de cada leva de commits:
-
-   ```sh
-   git log --all -p | grep -cE '/(Users|home)/[a-z]'
-   git log --all --format='%an <%ae>' | sort -u
-   ```
-
-2. Em **Settings, Pages, Source**, escolha **GitHub Actions**. Faça isto antes de juntar: a junção já tenta publicar a página, e sem o Pages ligado o fluxo `pages` falha.
-3. Junte `work/web` na `main`, que é o que as pessoas vão ver e clonar. O fluxo `web` roda as provas na `main` e em cada pull request, e não mais em `work/web`.
-4. Ligue **Settings, Advanced Security, Private vulnerability reporting**. `SECURITY.md` conta com isso.
+```sh
+git log --all -p | grep -cE '/(Users|home)/[a-z]'
+git log --all --format='%an <%ae>' | sort -u
+```
 
 ## 3. Publicar a página
 
-`.github/workflows/pages.yml` publica `site/` sozinho quando a pasta, ou o próprio arquivo, muda na `main`. Ele nunca rodou. Para publicar sem mudar nada, com o arquivo já na `main`:
+`.github/workflows/pages.yml` publica `site/` sozinho quando a pasta, ou o próprio arquivo, muda na `main`. A página está no ar desde a junção (corrida [51930962312](https://github.com/edsuuu/rentclause/actions/runs/51930962312)). Para publicar sem mudar nada:
 
 ```sh
 gh workflow run pages.yml -R edsuuu/rentclause

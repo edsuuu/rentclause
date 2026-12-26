@@ -8,13 +8,13 @@ Os números 42 a 48 eram do aplicativo de celular, que saiu do projeto.
 
 | Prova | Comando | Resultado |
 |---|---|---|
-| Estilo, tipos e testes, em SQLite | `composer check` | Pint certo, Larastan `[OK] No errors`, `491 passed (5610 assertions)` |
+| Estilo, tipos e testes, em SQLite | `composer check` | Pint certo, Larastan `[OK] No errors`, `500 passed (5675 assertions)` |
 | Processos simultâneos, em SQLite | `composer race` | `12 passed (38 assertions)` |
-| A mesma suíte e a corrida em PostgreSQL 18 e MySQL 8.4 | jobs `databases` do CI | PostgreSQL: `491 passed (5537 assertions)` e `12 passed`. MySQL: `491 passed (5574 assertions)` e `12 passed` |
+| A mesma suíte e a corrida em PostgreSQL 18 e MySQL 8.4 | jobs `databases` do CI | PostgreSQL: `500 passed (5608 assertions)` e `12 passed`. MySQL: `500 passed (5639 assertions)` e `12 passed` |
 | Telas em Chromium, Firefox e WebKit | jobs `e2e` do CI | `141 passed` em cada motor. No Chromium, mais 106 testes de foto e a gravação do vídeo |
 | Instalação só pelo README | clone limpo, `composer setup`, `composer serve` | No commit `6d10327`, saída 0. Sete contas de exemplo entraram por `curl`, com resposta 200 |
 
-O CI é o fluxo `web`, corrida [51925335893](https://github.com/edsuuu/rentclause/actions/runs/51925335893), no commit `0a1bed2`. O commit que passou os gatilhos para a `main` e os pull requests veio depois, soma um teste (`492 passed (5613 assertions)`, no Mac) e **não rodou no Actions**: `work/web` deixou de disparar o fluxo. Os nomes de teste abaixo se acham com `vendor/bin/pest --filter="<nome>"`, e os de navegador estão em `tests/e2e/`.
+O CI é o fluxo `web`, corrida [51933338735](https://github.com/edsuuu/rentclause/actions/runs/51933338735), na `main`, commit `7bc5269`. Os números de teste desta tabela são dela. Os nomes de teste abaixo se acham com `vendor/bin/pest --filter="<nome>"`, e os de navegador estão em `tests/e2e/`.
 
 ## Fio principal
 
@@ -107,7 +107,7 @@ O CI é o fluxo `web`, corrida [51925335893](https://github.com/edsuuu/rentclaus
 | Nº | Resultado | Prova |
 |---|---|---|
 | 49 | Passou | `RepositoryTest`, "os arquivos de um repositório público existem", e o CI |
-| 50 | Passou. **Publicação: não provada** | `site.spec.ts`, nos três motores, e `RepositoryTest`. `pages.yml` existe e nunca rodou: o GitHub responde que ele nem está na `main` |
+| 50 | Passou | `site.spec.ts`, nos três motores, e `RepositoryTest`. `pages.yml` passou na corrida [51930962312](https://github.com/edsuuu/rentclause/actions/runs/51930962312), e <https://edsuuu.github.io/rentclause/> responde 200 com o mesmo HTML da `main` |
 | 51 | Passou | `RepositoryTest`, "nenhum arquivo versionado tem caminho pessoal, e-mail de verdade ou segredo". No histórico inteiro: `git log --all -p \| grep -cE '/(Users\|home)/[a-z]'` dá 0, a busca por formatos de chave dá 0, e os e-mails são de exemplo, do GitHub ou dos autores de pacotes no `composer.lock` |
 
 ## Defeitos achados nesta etapa
@@ -134,7 +134,7 @@ O CI é o fluxo `web`, corrida [51925335893](https://github.com/edsuuu/rentclaus
 
 - **Asaas com conta de verdade**, nem no ambiente de testes dele.
 - **E-mail saindo por um servidor SMTP.**
-- **Página publicada no GitHub Pages.**
+- **Página publicada, aberta num navegador pelo endereço público.** Ela responde, mas os testes abrem os arquivos do repositório.
 - **Revisão de advogado** no modelo de contrato, no aviso de privacidade e nas regras.
 - **Instalação em Windows ou Linux por uma pessoa.** O clone limpo foi feito num macOS; no Linux, só o CI.
 - **Uso com leitor de tela, e em aparelho de verdade.** As telas foram abertas em navegadores automáticos.
