@@ -1,14 +1,16 @@
 # O que só o dono faz
 
-Nada aqui foi feito. Cada item depende da sua conta ou da sua decisão.
+Cada item depende da sua conta ou da sua decisão.
 
-## 1. Religar o GitHub Actions
+## 1. Cuidar dos minutos do GitHub Actions
 
-Em 26/12/2026 o GitHub recusou todos os jobs, sem começar nenhum:
+Repositório privado gasta minutos do seu plano; público não gasta. Cada envio para `work/web` roda o fluxo `web` inteiro, que soma cerca de 40 minutos. Envie várias mudanças juntas.
+
+Em 26/12/2026 o GitHub chegou a recusar todos os jobs, sem começar nenhum:
 
 > The job was not started because recent account payments have failed or your spending limit needs to be increased.
 
-Resolva em **Settings, Billing and plans** da sua conta. Repositório privado gasta minutos do plano; público não gasta. Depois rode de novo:
+Horas depois voltou a rodar. Se acontecer de novo, veja **Settings, Billing and plans** da sua conta e rode outra vez:
 
 ```sh
 gh run list -R edsuuu/rentclause --workflow web.yml --limit 1
@@ -16,23 +18,19 @@ gh run rerun <número> -R edsuuu/rentclause
 gh run watch <número> -R edsuuu/rentclause -i 30
 ```
 
-O teste de navegador prova os critérios 2, 3, 39, 40 e parte do 49 e do 50. Enquanto ele não roda, [validacao.md](validacao.md) os traz como não provados.
+## 2. Refazer o vídeo da página, quando a tela mudar
 
-## 2. Pôr o vídeo na página
-
-O job do Chromium grava os dois navegadores fazendo o critério principal. Baixe, junte lado a lado e guarde:
+O job do Chromium grava os dois navegadores fazendo o critério principal. Baixe e junte lado a lado:
 
 ```sh
 gh run download <número> -R edsuuu/rentclause -n test-results-chromium -D test-results
 cd test-results/recording
-ffmpeg -i landlord.webm -i tenant.webm -filter_complex "[0]scale=-2:800[a];[1]scale=-2:800[b];[a][b]hstack" -an -movflags +faststart ../../site/media/thread.mp4
+ffmpeg -sseof -$(ffprobe -v error -show_entries format=duration -of csv=p=0 tenant.webm) -i landlord.webm -i tenant.webm \
+  -filter_complex "[0]scale=-2:800,setsar=1,pad=iw+16:ih:0:0:0xb08d3c[a];[1]scale=-2:800,setsar=1[b];[a][b]hstack,fps=25,format=yuv420p" \
+  -an -c:v libx264 -crf 25 -preset slow -movflags +faststart ../../site/media/thread.mp4
 ```
 
-Assista inteiro antes de publicar. Depois acrescente em `site/index.html`, no começo da seção `caminho`:
-
-```html
-<video controls preload="none" poster="media/painel.webp" src="media/thread.mp4" aria-label="O locador e o locatário, lado a lado, do contrato ao recibo"></video>
-```
+Os dois vídeos terminam juntos, e o do locador começa antes: por isso o corte pelo fim. Assista inteiro antes de publicar.
 
 ## 3. Tornar o repositório público
 
